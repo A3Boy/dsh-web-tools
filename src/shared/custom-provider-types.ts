@@ -225,6 +225,38 @@ export interface CustomPreset {
 
 export const CUSTOM_PRESETS: readonly CustomPreset[] = [
   {
+    id: "deepseek-search",
+    name: "DeepSeek Web Search API",
+    description: "api.deepseek.com /v1/tools/search",
+    draft: {
+      name: "DeepSeek Web Search",
+      enabled: true,
+      protocol: "generic-json",
+      endpoint: {
+        baseUrl: "https://api.deepseek.com/v1",
+        searchPath: "/tools/search",
+        method: "POST",
+        encoding: "json",
+      },
+      auth: {
+        mode: "bearer",
+      },
+      request: {
+        bodyTemplate: {
+          query: "{{query}}",
+          count: "{{maxResults}}",
+          need_content: false,
+        },
+      },
+      response: {
+        itemsPath: "results",
+        urlPath: "url",
+        titlePath: "title",
+        snippetPath: "summary",
+      },
+    },
+  },
+  {
     id: "zhipu-bigmodel",
     name: "智谱 Web Search (BigModel)",
     description: "open.bigmodel.cn /api/paas/v4/web_search",

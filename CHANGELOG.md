@@ -7,6 +7,30 @@ All notable changes to `dsh-web-tools` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15
+
+### Added
+- **DeepSeek Web Search API One-Click Preset**:
+  - Added the `deepseek-search` preset (`POST https://api.deepseek.com/v1/tools/search`, Bearer auth, `results` / `url` / `title` / `summary` response mapping) to `CUSTOM_PRESETS`, along with wire validation and mapping tests.
+- **DSH 0.3.0 Web Remote Pairing & Permission Split**:
+  - Split Host API trust between `configPlaneTrust` (strictly loopback-only for credentials, provider config, and local browser login) and `sessionPlaneTrust` (`search-mode/get`, `search-mode/set`, `social-posts/recent`), allowing paired/authenticated remote and mobile browsers to toggle per-session search mode and read social post cards while keeping secrets local-only.
+  - Added a localized informational banner in the Settings page when remote access returns `403`.
+- **IM Channels & Chat Mode Support**:
+  - Enhanced `/search` slash command with explicit argument parsing (`/search [auto|on|off|status]`, Chinese aliases, and live mode/availability status reporting) for IM channels (`dsh-im`: QQ, Telegram, Feishu, Lark, etc.).
+  - Added Chat Mode minimal-tool-allowlist protection so sessions without visible web tools automatically skip `required` enforcement instead of triggering `steer`/`cancel` loops.
+- **SubAgent & `/side` Mode Inheritance**:
+  - Enforced parent-to-child `off` mode inheritance for multi-level SubAgents and `/side` side conversations (including live mid-session switches), while keeping `required` scoped to the parent session.
+
+### Changed
+- **DSH 0.2.2 / 0.3.0 Ecosystem Compatibility**:
+  - Expanded `peerDependencies` to cover `@deepseek-ai/dsh-*` `^0.2.2-0 || ^0.3.0-0`, `react` `^18.2.0 || ^19.0.0`, and `@deepseek-ai/cordis` `^4.0.1 || ^4.1.0`, added plugin-market `keywords` and `engines.node >=22.0.0`, and updated README documentation for Node `24.22.3+`, Connectors / `cua-mcp`, and Server-Side Search coexistence.
+- **Parallel Tool Calls Hardening**:
+  - Serialized concurrent native platform calls (`xiaohongshu` / `x` independently) via per-platform FIFO operation queues in `SpecializedSourceRegistry`, with immediate `AbortSignal` rejection while queued.
+- **Edit Pages UI Redesign & Theme Polish**:
+  - Redesigned the Strategy & Order edit view with a 3×2 routing policy grid, `1..N` rank badges, subtle hover-danger remove buttons, and drop-target accents.
+  - Redesigned the Custom Provider Editor modal with a sticky header/footer, single scroll container (no double scrollbar), active preset chips, and unified `36px` inputs with focus rings.
+  - Added `<=640px` narrow-viewport responsive rules and `backdrop-filter: blur(12px)` support for translucent themes.
+
 ## [0.5.2] - 2026-11-25
 
 ### Fixed

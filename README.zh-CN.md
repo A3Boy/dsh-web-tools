@@ -120,11 +120,23 @@ node bin/mcp-server.js
 
 如果使用源码方式运行，把 `"command": "dsh-web-tools-mcp"` 换成 `"command": "node", "args": ["/你的路径/dsh-web-tools/bin/mcp-server.js"]` 即可。
 
-#### Claude Code 一键添加
+#### Claude Code 与 DSH 0.3.0 Connectors / `cua-mcp` 接入
 
 ```bash
+# Claude Code 一键添加
 claude mcp add web-tools -- dsh-web-tools-mcp
 ```
+
+在 **DSH 0.3.0+** 中，也可直接在 **Plugins / Connectors 面板**添加 `dsh-web-tools-mcp`（或一键导入已有 Claude Code / Codex MCP 配置），在 `cua-mcp` 等纯命令行 Profile 中无需启用 Web 插件即可复用全套多源检索与 `web_read` 精读工具。
+
+---
+
+## DSH 0.2.2 / 0.3.0 适配与环境说明
+
+- **版本与运行环境**：兼容 DSH `0.1.7`、`0.2.x` 与 `0.3.0-rc`（支持 React 19 与 Cordis 4.1）。独立 MCP 服务支持 **Node.js 22+**；作为 DSH 0.3.x 插件使用时请随宿主升级至 **Node.js 24.22.3+ / 26.13.1+**。
+- **与 DeepSeek 服务端内置搜索（Server-Side Search）共存**：DSH `0.2.2-rc.5+` 原生 DeepSeek 模型默认开启服务端内置搜索；若你主要使用第三方/自定义模型并希望复用官方检索，可在「添加自定义搜索源」中一键选用 **DeepSeek Web Search API** 模板；若希望优先使用原生服务端免费搜索，可在设置页关闭本插件总开关或按需切回。
+- **远程配对 / 移动端与 IM 通道**：通过 DSH 0.3.0 远程配对连接或手机浏览器访问时，左下角「联网模式切换」按钮与社媒卡片结果可正常使用；出于密钥与本地会话安全，API Key 与搜索源配置页仅限本机访问。在 QQ / Telegram / 飞书等 IM 通道中可通过 `/search` 切换联网模式，结果以纯文本 Markdown 降级输出。
+- **与内置 Computer Use (CUA) 的定位差异**：DSH 0.3.0 内置 CUA 适合通用桌面自动化；本插件针对小红书 / X 做了专用 CDP 接口拦截、评论抓取与并发排队保护，响应更快且对上下文更友好。
 
 ---
 
@@ -158,14 +170,15 @@ claude mcp add web-tools -- dsh-web-tools-mcp
 
 ### 3. 自定义搜索源（支持国内 API 与内网接口）
 
-点击 **「添加自定义搜索源」**，内置了 6 个一键模板，点一下就能填好请求格式和字段映射：
+点击 **「添加自定义搜索源」**，内置了 7 个一键模板，点一下就能填好请求格式和字段映射：
 
-1. **智谱 Web Search (BigModel)**：`open.bigmodel.cn` 标准搜索接口，填 Bearer Key 即用。
-2. **博查 Web Search (Bocha)**：`api.bochaai.com` 联网搜索接口，自带摘要字段映射。
-3. **Serper (Google)**：实时 Google 搜索结果。
-4. **SearXNG**：自建开源元搜索实例。
-5. **Elasticsearch / OpenSearch**：预置 `/_search` 的 `multi_match` JSON 请求体模板。
-6. **Tavily 兼容网关**：兼容标准 Tavily `/search` 协议的中转服务。
+1. **DeepSeek Web Search API**：`api.deepseek.com/v1/tools/search` 官方检索接口，适合非 DeepSeek 模型接入或参与多源对冲。
+2. **智谱 Web Search (BigModel)**：`open.bigmodel.cn` 标准搜索接口，填 Bearer Key 即用。
+3. **博查 Web Search (Bocha)**：`api.bochaai.com` 联网搜索接口，自带摘要字段映射。
+4. **Serper (Google)**：实时 Google 搜索结果。
+5. **SearXNG**：自建开源元搜索实例。
+6. **Elasticsearch / OpenSearch**：预置 `/_search` 的 `multi_match` JSON 请求体模板。
+7. **Tavily 兼容网关**：兼容标准 Tavily `/search` 协议的中转服务。
 
 如果你的内部接口格式比较特别，切到「自定义 JSON 接口」即可手动指定请求头、JSON 请求体模板（支持 `{{query}}`、`{{maxResults}}`、`{{apiKey}}` 占位符）以及返回结果的字段路径（如 `data.items`）。
 

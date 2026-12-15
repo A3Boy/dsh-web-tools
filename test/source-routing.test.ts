@@ -3,6 +3,7 @@ import test from "node:test";
 import { extractSearchHints, refinePlatformQuery } from "../src/host/search-hints.ts";
 import { buildFallbackQuery } from "../src/host/sources/web-fallback.ts";
 import { SpecializedSourceRegistry } from "../src/host/sources/registry.ts";
+import { createCachedSearchProvider } from "../src/host/cached-web.ts";
 import type { SpecializedSource, SourceStatus, SourceSearchRequest, SourceSearchOutcome, SourceFetchOutcome } from "../src/host/sources/types.ts";
 import type { WebSearchProvider, WebFetchProvider } from "../src/host/types.ts";
 
@@ -474,4 +475,154 @@ test("refinePlatformQuery strips question tails that poison platform keyword sea
   assert.equal(refinePlatformQuery("OpenAI latest model"), "OpenAI latest model");
   // A query that is ONLY a question tail must not become empty.
   assert.equal(refinePlatformQuery("值得开吗"), "值得开吗");
+});
+
+test("Parallel tool calls: platform calls serialize per platform while cross-platform runs independently", async () => {
+  const registry = new SpecializedSourceRegistry();
+  let xhsActive = 0;
+  let xhsMaxActive = 0;
+  let xActive = 0;
+  let xMaxActive = 0;
+
+  const makeSource = (
+    id: "xiaohongshu" | "x",
+    onEnter: () => void,
+    onExit: () => void,
+    delayMs: number,
+  ): SpecializedSource => ({
+    id,
+    name: id,
+    status: async () => ({
+      id,
+      name: id,
+      enabled: true,
+      runtimeAvailable: true,
+      runtimeState: "ready",
+      authenticated: true,
+    }),
+    search: async (q) => {
+      onEnter();
+      await new Promise((r) => setTimeout(r, delayMs));
+      onExit();
+      return { items: [{ id: q, title: q, url: `https://${id}.example/${q}`, platform: id }] };
+    },
+    fetch: async (url) => {
+      onEnter();
+      await new Promise((r) => setTimeout(r, delayMs));
+      onExit();
+      return { item: { id: url, title: url, url, text: "body", platform: id } };
+    },
+  });
+
+  registry.registerSource(
+    makeSource(
+      "xiaohongshu",
+      () => {
+        xhsActive += 1;
+        if (xhsActive > xhsMaxActive) xhsMaxActive = xhsActive;
+      },
+      () => {
+        xhsActive -= 1;
+      },
+      25,
+    ),
+  );
+  registry.registerSource(
+    makeSource(
+      "x",
+      () => {
+        xActive += 1;
+        if (xActive > xMaxActive) xMaxActive = xActive;
+      },
+      () => {
+        xActive -= 1;
+      },
+      25,
+    ),
+  );
+
+  const [r1, r2, r3, rx1] = await Promise.all([
+    registry.search("a", { hints: { platform: "xiaohongshu", cleanQuery: "a" } }),
+    registry.search("b", { hints: { platform: "xiaohongshu", cleanQuery: "b" } }),
+    registry.fetch("https://www.xiaohongshu.com/explore/123456"),
+    registry.search("c", { hints: { platform: "x", cleanQuery: "c" } }),
+  ]);
+
+  assert.equal(xhsMaxActive, 1, "xiaohongshu parallel calls must serialize to max concurrency 1");
+  assert.equal(xMaxActive, 1);
+  assert.equal(r1.items[0].title, "a");
+  assert.equal(r2.items[0].title, "b");
+  assert.equal(r3.item?.url, "https://www.xiaohongshu.com/explore/123456");
+  assert.equal(rx1.items[0].title, "c");
+});
+
+test("Parallel tool calls: queued call aborted via AbortSignal rejects immediately without invoking source", async () => {
+  const registry = new SpecializedSourceRegistry();
+  const invoked: string[] = [];
+  let releaseFirst!: () => void;
+  const firstHold = new Promise<void>((r) => { releaseFirst = r; });
+
+  registry.registerSource({
+    id: "xiaohongshu",
+    name: "小红书",
+    status: async () => ({
+      id: "xiaohongshu",
+      name: "小红书",
+      enabled: true,
+      runtimeAvailable: true,
+      runtimeState: "ready",
+      authenticated: true,
+    }),
+    search: async (q) => {
+      invoked.push(q);
+      if (q === "first") await firstHold;
+      return { items: [{ id: q, title: q, url: `https://xhs.example/${q}`, platform: "xiaohongshu" }] };
+    },
+    fetch: async () => ({ error: { code: "not-found", message: "missing", retryable: false } }),
+  });
+
+  const p1 = registry.search("first", { hints: { platform: "xiaohongshu", cleanQuery: "first" } });
+  const ac2 = new AbortController();
+  const p2 = registry.search("aborted-second", { hints: { platform: "xiaohongshu", cleanQuery: "aborted-second" } }, ac2.signal);
+  const p3 = registry.search("third", { hints: { platform: "xiaohongshu", cleanQuery: "third" } });
+
+  ac2.abort();
+  await assert.rejects(p2, (err: any) => err?.name === "AbortError");
+
+  releaseFirst();
+  const [res1, res3] = await Promise.all([p1, p3]);
+  assert.equal(res1.items[0].title, "first");
+  assert.equal(res3.items[0].title, "third");
+  assert.deepEqual(invoked, ["first", "third"]);
+});
+
+test("Parallel tool calls: identical concurrent general searches coalesce via createCachedSearchProvider", async () => {
+  let upstreamCalls = 0;
+  const cached = createCachedSearchProvider(
+    {
+      id: "dsh-web-tools",
+      available: () => true,
+      search: async (req) => {
+        upstreamCalls += 1;
+        await new Promise((r) => setTimeout(r, 20));
+        return {
+          sources: [{ url: "https://example.com/1", title: req.query, snippet: "ok" }],
+          truncated: false,
+          backend: "tavily",
+        } as any;
+      },
+    },
+    { fingerprint: () => "fp-1" },
+  );
+
+  const [a, b, c] = await Promise.all([
+    cached.search({ query: "deepseek 0.3", maxResults: 5 }),
+    cached.search({ query: "deepseek 0.3", maxResults: 5 }),
+    cached.search({ query: "deepseek 0.3", maxResults: 5 }),
+  ]);
+
+  assert.equal(upstreamCalls, 1, "identical parallel general searches must coalesce into 1 upstream request");
+  assert.equal(a.sources[0].title, "deepseek 0.3");
+  assert.equal(b.sources[0].title, "deepseek 0.3");
+  assert.equal(c.sources[0].title, "deepseek 0.3");
 });

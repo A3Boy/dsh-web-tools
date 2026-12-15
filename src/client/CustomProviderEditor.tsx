@@ -264,17 +264,17 @@ export function CustomProviderEditor(props: CustomProviderEditorProps) {
       onClose={onClose}
       title={isEditing ? t("editCustomProvider") : t("addCustomProvider")}
       headless
-      className="dswt-modal-dialog"
+      className="dswt-modal-dialog dswt-custom-editor-modal"
     >
-      <div className="dswt-modal-body" style={{ maxHeight: "80vh", overflowY: "auto" }}>
-        {/* Header */}
-        <div className="dswt-provider-header" style={{ marginBottom: 16 }}>
+      <div className="dswt-editor-shell">
+        {/* Sticky Header */}
+        <div className="dswt-editor-header">
           <div className="dswt-provider-identity">
-            <div style={{ width: 32, height: 32, borderRadius: 8, background: surface.layer2, border: `1px solid ${surface.border}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 34, height: 34, borderRadius: 9, background: surface.layer2, border: `1px solid ${surface.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: text.secondary }}>
               <IconSearchOutline16 size={16} />
             </div>
             <div className="dswt-provider-title-stack">
-              <h2 className="dswt-provider-name">
+              <h2 className="dswt-provider-name" style={{ fontSize: 17, lineHeight: "22px" }}>
                 {isEditing ? draft.name || t("editCustomProvider") : t("addCustomProvider")}
               </h2>
               <div className="dswt-provider-meta">
@@ -282,7 +282,7 @@ export function CustomProviderEditor(props: CustomProviderEditorProps) {
               </div>
             </div>
           </div>
-          <div className="dswt-provider-actions">
+          <div className="dswt-provider-actions" style={{ paddingTop: 0 }}>
             <button
               type="button"
               onClick={onClose}
@@ -294,118 +294,106 @@ export function CustomProviderEditor(props: CustomProviderEditorProps) {
           </div>
         </div>
 
-        {/* Form Fields */}
-        <CustomProviderFields
-          t={t}
-          draft={draft}
-          credentialValue={credentialValue}
-          basicPassword={basicPassword}
-          hasStoredCredential={provider?.keyConfigured}
-          onChange={handleDraftChange}
-          onCredentialChange={setCredentialValue}
-          onBasicPasswordChange={setBasicPassword}
-          onValidationErrorChange={setValidationError}
-        />
+        {/* Scrollable Body */}
+        <div className="dswt-editor-scroll">
+          {/* Form Fields */}
+          <CustomProviderFields
+            t={t}
+            draft={draft}
+            credentialValue={credentialValue}
+            basicPassword={basicPassword}
+            hasStoredCredential={provider?.keyConfigured}
+            onChange={handleDraftChange}
+            onCredentialChange={setCredentialValue}
+            onBasicPasswordChange={setBasicPassword}
+            onValidationErrorChange={setValidationError}
+          />
 
-        {/* Test Section */}
-        <div style={{ marginTop: 16, padding: "12px 14px", borderRadius: 8, background: surface.layer1, border: `1px solid ${surface.border}`, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: text.primary }}>{t("testDraft")}</div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              style={{
-                flex: 1,
-                padding: "6px 10px",
-                borderRadius: 6,
-                border: `1px solid ${surface.border}`,
-                background: surface.layer2,
-                color: text.primary,
-                fontFamily: "inherit",
-                fontSize: 13,
-              }}
-              value={testQuery}
-              onChange={(e) => setTestQuery(e.target.value)}
-              placeholder="OpenAI"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void handleTest()}
-              disabled={testing || saving || !!validationError}
-            >
-              {testing ? t("testingDraft") : t("testDraft")}
-            </Button>
+          {/* Test Section */}
+          <div className="dswt-field-card" style={{ gap: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: text.primary }}>{t("testDraft")}</div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                className="dswt-field-input"
+                style={{ flex: 1 }}
+                value={testQuery}
+                onChange={(e) => setTestQuery(e.target.value)}
+                placeholder="OpenAI"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleTest()}
+                disabled={testing || saving || !!validationError}
+                style={{ height: 36, flex: "none" }}
+              >
+                {testing ? t("testingDraft") : t("testDraft")}
+              </Button>
+            </div>
+
+            {/* Test Result Feedback */}
+            {testResult && (
+              <div className={`dswt-test-result ${testResult.ok ? "ok" : "err"}`}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500, color: testResult.ok ? stateColor.success : stateColor.danger }}>
+                  <StateDot state={testResult.ok ? "done" : "error"} size={8} />
+                  <span>
+                    {testResult.ok
+                      ? t("testDraftSuccess", { n: testResult.resultCount ?? 0, ms: testResult.latencyMs ?? 0 })
+                      : t("testDraftFailed", { msg: testResult.error?.message ?? "Error" })}
+                  </span>
+                </div>
+                {!testResult.ok && testResult.error && (
+                  <div style={{ marginTop: 2, color: text.secondary, fontSize: 11, lineHeight: 1.45 }}>
+                    {testResult.error.code === "network" || testResult.error.code === "timeout" ? (
+                      <div>{t("errorActionHintConnect")}</div>
+                    ) : testResult.error.code === "auth" ? (
+                      <div>{t("errorActionHintAuth")}</div>
+                    ) : testResult.error.code === "invalid-response" ? (
+                      <div>{t("errorActionHintProtocol")}</div>
+                    ) : testResult.error.code === "mapping-error" ? (
+                      <div>{t("errorActionHintMapping")}</div>
+                    ) : null}
+                  </div>
+                )}
+                {testResult.ok && testResult.results && testResult.results.length > 0 && (
+                  <div style={{ marginTop: 4, color: text.secondary, display: "flex", flexDirection: "column", gap: 2 }}>
+                    {testResult.results.map((r, idx) => (
+                      <div key={idx} style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                        • {r.title || r.url}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Test Result Feedback */}
-          {testResult && (
-            <div
-              style={{
-                padding: "8px 12px",
-                borderRadius: 6,
-                background: testResult.ok ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.08)",
-                border: `1px solid ${testResult.ok ? stateColor.success : stateColor.danger}`,
-                fontSize: 12,
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500, color: testResult.ok ? stateColor.success : stateColor.danger }}>
-                <StateDot state={testResult.ok ? "done" : "error"} size={8} />
-                <span>
-                  {testResult.ok
-                    ? t("testDraftSuccess", { n: testResult.resultCount ?? 0, ms: testResult.latencyMs ?? 0 })
-                    : t("testDraftFailed", { msg: testResult.error?.message ?? "Error" })}
-                </span>
-              </div>
-              {!testResult.ok && testResult.error && (
-                <div style={{ marginTop: 4, color: text.secondary, fontSize: 11, lineHeight: 1.4 }}>
-                  {testResult.error.code === "network" || testResult.error.code === "timeout" ? (
-                    <div>{t("errorActionHintConnect")}</div>
-                  ) : testResult.error.code === "auth" ? (
-                    <div>{t("errorActionHintAuth")}</div>
-                  ) : testResult.error.code === "invalid-response" ? (
-                    <div>{t("errorActionHintProtocol")}</div>
-                  ) : testResult.error.code === "mapping-error" ? (
-                    <div>{t("errorActionHintMapping")}</div>
-                  ) : null}
-                </div>
-              )}
-              {testResult.ok && testResult.results && testResult.results.length > 0 && (
-                <div style={{ marginTop: 4, color: text.secondary, display: "flex", flexDirection: "column", gap: 2 }}>
-                  {testResult.results.map((r, idx) => (
-                    <div key={idx} style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                      • {r.title || r.url}
-                    </div>
-                  ))}
-                </div>
-              )}
+          {/* Add to order checkbox (for new source) */}
+          {!isEditing && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: text.secondary }}>
+              <input
+                type="checkbox"
+                checked={addToOrder}
+                onChange={(e) => setAddToOrder(e.target.checked)}
+                style={{ cursor: "pointer" }}
+              />
+              <span>{t("addToOrderImmediately")}</span>
+            </label>
+          )}
+
+          {/* Global Error Banner */}
+          {error && (
+            <div className="dswt-test-result err" style={{ color: stateColor.danger }}>
+              {error}
             </div>
           )}
         </div>
 
-        {/* Add to order checkbox (for new source) */}
-        {!isEditing && (
-          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, cursor: "pointer", fontSize: 13, color: text.secondary }}>
-            <input
-              type="checkbox"
-              checked={addToOrder}
-              onChange={(e) => setAddToOrder(e.target.checked)}
-              style={{ cursor: "pointer" }}
-            />
-            <span>{t("addToOrderImmediately")}</span>
-          </label>
-        )}
-
-        {/* Global Error Banner */}
-        {error && (
-          <div style={{ marginTop: 12, color: stateColor.danger, fontSize: 13 }}>
-            {error}
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div style={{ display: "flex", justifyContent: isEditing ? "space-between" : "flex-end", alignItems: "center", marginTop: 20, paddingTop: 14, borderTop: `1px solid ${surface.border}` }}>
+        {/* Sticky Footer */}
+        <div
+          className="dswt-editor-footer"
+          style={{ justifyContent: isEditing ? "space-between" : "flex-end" }}
+        >
           {isEditing && (
             <Button
               size="sm"

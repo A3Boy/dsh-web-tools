@@ -5,6 +5,13 @@ export declare class SpecializedSourceRegistry {
     private fallbackSearchProvider?;
     private fallbackFetchProvider?;
     private platformEnabled;
+    private platformQueues;
+    /**
+     * Serialize native platform calls per platform (`xiaohongshu` and `x` run in
+     * independent FIFO queues) so parallel tool calls never collide on a shared
+     * browser tab or trigger anti-bot rate spikes.
+     */
+    private enqueuePlatformOp;
     registerSource(source: SpecializedSource): void;
     setPlatformEnabled(enabledMap: Record<string, boolean>): void;
     isPlatformEnabled(platform: SpecializedPlatformId): boolean;

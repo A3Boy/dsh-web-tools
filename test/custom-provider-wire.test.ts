@@ -22,7 +22,11 @@ import {
   createCustomAdapter,
   interpolatePlaceholders,
 } from "../src/host/providers/custom-compatible.ts";
-import type { CustomProviderConfig } from "../src/shared/custom-provider-types.ts";
+import {
+  CUSTOM_PRESETS,
+  type CustomProviderConfig,
+} from "../src/shared/custom-provider-types.ts";
+import { validateDraft } from "../src/host/custom-provider-schema.ts";
 import type { ProviderError } from "../src/host/providers/types.ts";
 
 test("Wire: joinUrl preserves path prefixes without dropping directory segments", () => {
@@ -353,4 +357,51 @@ test("Wire: interpolatePlaceholders performs single-pass replacement preventing 
     interpolated.includes('"limit": 5'),
     `Limit field must receive number: ${interpolated}`,
   );
+});
+
+test("Wire: deepseek-search preset validates, builds POST JSON body, and maps results", async () => {
+  const preset = CUSTOM_PRESETS.find((p) => p.id === "deepseek-search");
+  assert.ok(preset, "deepseek-search preset must exist in CUSTOM_PRESETS");
+
+  const normalized = validateDraft(preset.draft);
+  const config: CustomProviderConfig = {
+    schemaVersion: 1,
+    id: "custom_deepseek01",
+    revision: 1,
+    ...normalized,
+  };
+
+  const built = await buildCustomRequest(
+    config,
+    { credentials: { read: async () => "ds-secret-key" }, refs: { key: "REF_DS" } },
+    "deepseek harness 0.3",
+    8,
+  );
+
+  assert.equal(built.url, "https://api.deepseek.com/v1/tools/search");
+  assert.equal(built.method, "POST");
+  assert.equal(built.headers["authorization"], "Bearer ds-secret-key");
+  assert.equal(built.headers["content-type"], "application/json");
+  const body = JSON.parse(built.body!);
+  assert.equal(body.query, "deepseek harness 0.3");
+  assert.equal(body.count, 8);
+  assert.equal(body.need_content, false);
+
+  const mapped = mapCustomResponse(config, {
+    results: [
+      {
+        rerank_score: 2.85,
+        title: "DeepSeek Harness",
+        url: "https://github.com/deepseek-ai/deepseek-harness",
+        snippet: "Short card snippet",
+        summary: "Comprehensive summary for LLM consumption.",
+        content: "",
+      },
+    ],
+  }, 8);
+
+  assert.equal(mapped.sources.length, 1);
+  assert.equal(mapped.sources[0].url, "https://github.com/deepseek-ai/deepseek-harness");
+  assert.equal(mapped.sources[0].title, "DeepSeek Harness");
+  assert.equal(mapped.sources[0].snippet, "Comprehensive summary for LLM consumption.");
 });

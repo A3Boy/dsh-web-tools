@@ -104,6 +104,8 @@ const CSS = `
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-layer-2));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 10px 30px rgb(0 0 0 / 12%);
   display: flex;
   flex-direction: column;
@@ -186,6 +188,13 @@ const CSS = `
   }
   .wt-sm-menu {
     min-width: 260px;
+  }
+}
+
+@media (max-width: 640px) {
+  .wt-sm-menu {
+    min-width: min(260px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
   }
 }
 `;

@@ -32,6 +32,7 @@ import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const readPkg = () =>
   JSON.parse(readFileSync(join(here, "..", "package.json"), "utf8")) as {
+    keywords?: string[];
     dsh?: { client?: { platform?: string; inject?: unknown } };
     peerDependencies?: Record<string, string>;
   };
@@ -100,7 +101,27 @@ test("every injected package is also covered by a declared peer range", () => {
       /\^0\.1\.0-rc\.6 \|\| \^0\.2\.0-0/,
       `${name} peer range must keep covering the 0.1 and 0.2 lines`,
     );
+    assert.match(
+      peers[name],
+      /\^0\.3\.0-0/,
+      `${name} peer range must cover the 0.3 line`,
+    );
   }
+});
+
+test("package metadata and peers support DSH 0.3 (React 19, Cordis 4.1, plugin market keywords)", () => {
+  const pkg = readPkg();
+  const peers = pkg.peerDependencies ?? {};
+  for (const [name, range] of Object.entries(peers)) {
+    if (name.startsWith("@deepseek-ai/dsh-")) {
+      assert.match(range, /\^0\.3\.0-0/, `${name} must cover ^0.3.0-0`);
+    }
+  }
+  assert.match(peers.react ?? "", /\^18\.2\.0/, "react peer must cover ^18.2.0");
+  assert.match(peers.react ?? "", /\^19\.0\.0/, "react peer must cover ^19.0.0");
+  assert.match(peers["@deepseek-ai/cordis"] ?? "", /\^4\.1\.0/, "cordis peer must cover ^4.1.0");
+  assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.includes("dsh-plugin"), "keywords must include dsh-plugin");
+  assert.ok(pkg.keywords.includes("deepseek-harness"), "keywords must include deepseek-harness");
 });
 
 test("the emitted client bundle never requires an inject-only or abandoned module", () => {

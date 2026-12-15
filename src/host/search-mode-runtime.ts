@@ -384,10 +384,23 @@ export const WEB_DISABLED_DENIAL =
   "Web search is switched OFF for this session, so this tool call was denied. Answer from the existing context and state what could not be verified.";
 interface ScopedAgent {
   id: string;
+  parentId?: string;
+  parent?: { id?: string };
+  kind?: string;
+  isSubagent?: boolean;
   session?: { deriveMessages?(): readonly unknown[] };
   ctx: AgentScopedCtx;
   steer(input: unknown): void;
   cancel(cause: unknown): void;
+}
+
+/** Resolve parent agent id for subagents and side-conversations (`/side`). */
+export function resolveParentAgentId(
+  payload: { parentAgentId?: string } | undefined,
+  agent: { parentId?: string; parent?: { id?: string } },
+): string | undefined {
+  const raw = payload?.parentAgentId ?? agent.parentId ?? agent.parent?.id;
+  return typeof raw === "string" && raw.length > 0 ? raw : undefined;
 }
 
 /**
@@ -402,8 +415,9 @@ export function installSearchModeRuntime(
   runtime: SearchModeRuntime,
   messages: SearchModeMessages,
 ) {
-  const onCreated = ctx.on("agent/created", (payload: { agent: ScopedAgent }) => {
+  const onCreated = ctx.on("agent/created", (payload: { agent: ScopedAgent; parentAgentId?: string }) => {
     const agent = payload.agent;
+    const parentId = resolveParentAgentId(payload, agent);
     // Register this agent's listeners inside its own scope so scope-filtered
     // dispatch reaches them; cleaning up when the agent scope unwinds.
     return agent.ctx.effect(() => {
@@ -421,13 +435,29 @@ export function installSearchModeRuntime(
           ? (agent.ctx.get("tools") as AgentScopedCtx["tools"])
           : agent.ctx.tools;
 
+      // A parent session switched OFF forbids web tools for all child subagents
+      // and side conversations, while parent `required` stays scoped to the parent
+      // so local code/file subagents are never forced into web research.
+      const isEffectivelyOff = (): boolean =>
+        runtime.isOff(agent.id) || (parentId !== undefined && runtime.isOff(parentId));
+
+      // Chat Mode / restricted-allowlist sessions may expose no web tools at all.
+      // When `restrictableNames` is present and contains none of WEB_TOOL_NAMES,
+      // skip `required` enforcement so turns never get stuck steering for tools
+      // the session does not carry.
+      const hasVisibleWebTool = (): boolean => {
+        const known = resolveAgentTools()?.view?.(agent)?.restrictableNames;
+        if (!known) return true;
+        return WEB_TOOL_NAMES.some((name) => known.has(name));
+      };
+
       // ---- layer 1: hide the web tools from this agent's tool list ---------
       // Scoped, so other sessions keep their tools. Applied on resume/turn
       // start and lifted as soon as the mode leaves `off`.
       let liftRestriction: (() => void) | undefined;
       let restrictedSignature = "";
       const syncRestriction = () => {
-        const off = runtime.isOff(agent.id);
+        const off = isEffectivelyOff();
         if (!off) {
           if (liftRestriction !== undefined) {
             liftRestriction();
@@ -465,15 +495,18 @@ export function installSearchModeRuntime(
       const initialHistory = readHistory();
       if (initialHistory !== undefined) {
         runtime.restoreModeIfUnset(agent.id, deriveModeFromHistory(initialHistory));
-        syncRestriction();
       }
+      if (parentId !== undefined && runtime.isOff(parentId)) {
+        runtime.restoreModeIfUnset(agent.id, "off");
+      }
+      syncRestriction();
 
       // ---- layer 2: monotonic gate -----------------------------------------
       // Model inertia can still emit a call from history after a toggle; the
       // guard denies it before the body runs and cannot be re-allowed by a
       // later listener.
       const stopGuard = resolveAgentTools()?.guard?.((execution) =>
-        runtime.isOff(agent.id) && WEB_TOOL_NAMES.includes(execution.name) ? WEB_DISABLED_DENIAL : undefined,
+        isEffectivelyOff() && WEB_TOOL_NAMES.includes(execution.name) ? WEB_DISABLED_DENIAL : undefined,
       );
 
       const stopPreStep = agent.ctx.on(
@@ -482,7 +515,12 @@ export function installSearchModeRuntime(
           const decision = await next();
           if (!decision || (decision as { kind?: string }).kind === "reject") return decision;
           if (payload.signal?.aborted) return decision;
-          const state = runtime.beginTurn(agent.id, payload.turn);
+          const rawState = runtime.beginTurn(agent.id, payload.turn);
+          const state = isEffectivelyOff()
+            ? { ...rawState, disabled: true, required: false }
+            : !hasVisibleWebTool() && rawState.required
+              ? { ...rawState, required: false }
+              : rawState;
           syncRestriction();
           const history = readHistory();
           let inject: unknown | undefined;
@@ -520,6 +558,7 @@ export function installSearchModeRuntime(
         "agent/turn-stopping",
         (payload: { turn: number; signal?: AbortSignal }) => {
           if (payload.signal?.aborted) return;
+          if (!hasVisibleWebTool()) return;
           const state = runtime.getTurn(agent.id);
           if (!state?.required || webResearchCompleted(state)) return;
           if (state.correctionCount === 0) {
@@ -554,7 +593,51 @@ export function installSearchModeRuntime(
   };
 }
 
-/** Register the slash command, toggling the SAME mode. */
+export type ParsedSearchCommandArg =
+  | { kind: "cycle" }
+  | { kind: "status" }
+  | { kind: "set"; mode: SearchMode }
+  | { kind: "invalid"; token: string };
+
+/**
+ * Parse `/search` arguments for IM channels (QQ / Telegram / Feishu / Lark)
+ * and CLI/Chat sessions where there is no interactive toolbar button.
+ */
+export function parseSearchCommandArg(rawInput: string): ParsedSearchCommandArg {
+  let trimmed = String(rawInput ?? "").trim();
+  if (/^\/search(?=\s|$)/i.test(trimmed)) {
+    trimmed = trimmed.slice("/search".length).trim();
+  }
+  if (!trimmed) return { kind: "cycle" };
+  const token = trimmed.split(/\s+/)[0]!.toLowerCase();
+  if (token === "status" || token === "?" || token === "help" || token === "状态") {
+    return { kind: "status" };
+  }
+  if (token === "on" || token === "required" || token === "always" || token === "开启" || token === "开") {
+    return { kind: "set", mode: "required" };
+  }
+  if (token === "off" || token === "disable" || token === "disabled" || token === "关闭" || token === "关") {
+    return { kind: "set", mode: "off" };
+  }
+  if (token === "auto" || token === "smart" || token === "自动" || token === "智能") {
+    return { kind: "set", mode: "auto" };
+  }
+  return { kind: "invalid", token };
+}
+
+function formatModeStatusLabel(mode: SearchMode): string {
+  if (mode === "required") return "始终联网（每轮强制搜索）";
+  if (mode === "off") return "关闭联网（不提供联网工具）";
+  return "智能自动（按需联网）";
+}
+
+function formatModeChangedText(mode: SearchMode): string {
+  if (mode === "required") return "联网搜索已开启（每轮强制搜索）";
+  if (mode === "off") return "联网搜索已关闭（不提供联网工具，Agent 不能搜索）";
+  return "联网搜索已恢复为自动（Agent 自行判断是否需要搜索）";
+}
+
+/** Register the slash command, toggling or setting the SAME mode. */
 export function registerSearchCommands(
   ctx: WebToolsContext,
   runtime: SearchModeRuntime,
@@ -564,7 +647,8 @@ export function registerSearchCommands(
   const off: Array<() => void> = [];
   const make = (name: string): WebToolsCommandDefinition => ({
     name,
-    description: "开启或关闭联网搜索",
+    description: "切换或查看联网搜索模式（支持 auto / on / off / status）",
+    input: { hint: "[auto|on|off|status]" },
     handler: (invocation: WebToolsCommandInvocation) => toggleCommandHandler(runtime, invocation),
   });
   const a = commands.register(make("search"));
@@ -580,13 +664,19 @@ function toggleCommandHandler(
 ): WebToolsCommandResult {
   const id = String(invocation.agent?.id ?? "");
   if (!id) return { kind: "error", text: "no session" };
-  const next = nextSearchMode(runtime.getMode(id));
+  const parsed = parseSearchCommandArg(invocation.rawInput ?? "");
+  if (parsed.kind === "invalid") {
+    return { kind: "error", text: "未知参数，用法：/search [auto|on|off|status]" };
+  }
+  if (parsed.kind === "status") {
+    const mode = runtime.getMode(id);
+    const avail = runtime.available() ? "可用" : "当前无可用搜索源";
+    return {
+      kind: "success",
+      text: `当前联网模式：${formatModeStatusLabel(mode)}（搜索源状态：${avail}）\n用法：/search [auto|on|off|status]`,
+    };
+  }
+  const next = parsed.kind === "set" ? parsed.mode : nextSearchMode(runtime.getMode(id));
   runtime.setMode(id, next);
-  const text =
-    next === "required"
-      ? "联网搜索已开启（每轮强制搜索）"
-      : next === "off"
-        ? "联网搜索已关闭（不提供联网工具，Agent 不能搜索）"
-        : "联网搜索已恢复为自动（Agent 自行判断是否需要搜索）";
-  return { kind: "success", text };
+  return { kind: "success", text: formatModeChangedText(next) };
 }

@@ -101,6 +101,18 @@ export declare function peerAddressOf(req: WebToolsHttpRequest): string | undefi
  *          kept so in-process harnesses and tests still work), or `false`.
  */
 export declare function configPlaneTrust(req: WebToolsHttpRequest): "peer" | "host" | false;
+/**
+ * Session-scoped endpoints safe for DSH 0.3.0 paired/authenticated remote
+ * browsers (per-session search mode toggle and read-only social post picker).
+ */
+export declare const SESSION_PLANE_METHODS: ReadonlySet<string>;
+/**
+ * Whether this request may touch the session plane (per-session search mode
+ * and social post picker): local loopback always passes; remote DSH 0.3.0
+ * paired clients pass when same-origin, non-cross-site, and carrying a
+ * session Cookie or Authorization header.
+ */
+export declare function sessionPlaneTrust(req: WebToolsHttpRequest): "peer" | "host" | "authenticated-remote" | false;
 /** A route failure carrying an explicit HTTP status + machine code. */
 export declare class RouteError extends Error {
     readonly code: string;

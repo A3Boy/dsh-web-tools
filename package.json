@@ -1,10 +1,23 @@
 {
   "name": "dsh-web-tools",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Multi-provider Web Search & Fetch for DeepSeek Harness — 10 deeply adapted providers, SearchHints, resilient fallback, and native X / Xiaohongshu retrieval",
   "icon": "assets/logo-icon.png",
   "author": "A3Boy",
   "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "web-search",
+    "web-fetch",
+    "web-read",
+    "mcp",
+    "cordis"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "type": "module",
   "main": "./lib/host/index.js",
   "bin": {
@@ -62,20 +75,20 @@
     "ws": "^8.18.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-api-remotes": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-client-connection": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-client-ui-primitives": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-credentials": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-llm": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-settings": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-tools": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
-    "@deepseek-ai/dsh-web": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0",
+    "@deepseek-ai/cordis": "^4.0.1 || ^4.1.0",
+    "@deepseek-ai/dsh-api-remotes": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-connection": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-credentials": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-llm": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-settings": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
+    "@deepseek-ai/dsh-web": "^0.1.0-rc.6 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0",
     "@deepseek-ai/schemastery": "^3.18.1",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.0.0"
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsdown",

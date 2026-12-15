@@ -6,6 +6,31 @@
 
 ---
 
+## [0.6.0] - 2026-12-15
+
+### 新增功能
+- **DeepSeek Web Search API 一键预设模板**：
+  - 在「添加自定义搜索源」预设栏新增 `deepseek-search` 模板（`POST https://api.deepseek.com/v1/tools/search`，Bearer 认证，自动映射 `results` / `url` / `title` / `summary`），并补齐请求构造与解析单元测试。
+- **DSH 0.3.0 远程 Web / 移动端配对权限分层**：
+  - 保留 `configPlaneTrust` 严格本机 loopback 限制（API 密钥、自定义源、本地浏览器登录绝对不出本机），新增 `sessionPlaneTrust`，放行携带有效认证 Cookie/Token 且同源的远程配对端调用 `search-mode/get`、`search-mode/set` 与 `social-posts/recent`。
+  - 远程端打开「网页搜索」设置页遇到 `403` 时展示清晰的中英文只读提示横幅。
+- **IM 通道与 Chat 模式增强**：
+  - 升级 `/search` 斜杠指令支持显式参数与中文别名（`/search [auto|on|off|status]`），方便 QQ / Telegram / 飞书 / Lark 等 `dsh-im` 通道直接设置或查看当前联网模式与搜索源状态。
+  - 为 Chat 模式及最小工具白名单会话增加防卡死保护：若会话无任何可见联网工具，自动跳过 `required` 策略注入与 `steer`/`cancel` 循环拦截。
+- **多级 SubAgent 与 `/side` 侧边对话策略继承**：
+  - 当父会话处于「关闭联网（`off`）」模式（含中途切换）时，子 SubAgent 与 `/side` 自动继承禁用工具与拦截保护；父会话的 `required` 保持作用域隔离，不误伤纯本地子 Agent。
+
+### 改进与重构
+- **DSH 0.2.2 / 0.3.0 生态兼容**：
+  - 扩展 `peerDependencies` 覆盖 `@deepseek-ai/dsh-*`（`^0.2.2-0 || ^0.3.0-0`）、`react`（`^18.2.0 || ^19.0.0`）与 `@deepseek-ai/cordis`（`^4.0.1 || ^4.1.0`），补充插件市场检索 `keywords` 与 `engines.node >=22.0.0`，并在中英文 README 补充 Node `24.22.3+`、Connectors / `cua-mcp` 及原生 Server-Side Search 共存指引。
+- **并行工具调用（Parallel Tool Calls）并发加固**：
+  - 在 `SpecializedSourceRegistry` 为小红书与 X 分别引入独立的 FIFO 操作队列，串行化同一平台的浏览器操作并支持排队期间 `AbortSignal` 立即中止。
+- **编辑界面视觉重构与主题兼容**：
+  - 重构「策略与顺序编辑区」：3×2 策略网格、序号徽章 `1..N`、克制描边移除按钮与拖拽落点指示线。
+  - 重构「自定义搜索源编辑弹窗」：吸顶头部与吸底操作栏、单一滚动容器（消除双滚动条）、胶囊预设高亮激活态、统一 `36px` 表单控件与聚焦光环，同时补齐 `<=640px` 窄屏适配与透明毛玻璃主题 `backdrop-filter` 模糊支持。
+
+---
+
 ## [0.5.2] - 2026-11-25
 
 ### 紧急修复

@@ -167,6 +167,15 @@ export declare function searchModeStepMessage(state: TurnState | undefined, step
 export declare const WEB_TOOL_NAMES: readonly string[];
 /** Denial reason shown to the model when it calls a web tool while OFF. */
 export declare const WEB_DISABLED_DENIAL = "Web search is switched OFF for this session, so this tool call was denied. Answer from the existing context and state what could not be verified.";
+/** Resolve parent agent id for subagents and side-conversations (`/side`). */
+export declare function resolveParentAgentId(payload: {
+    parentAgentId?: string;
+} | undefined, agent: {
+    parentId?: string;
+    parent?: {
+        id?: string;
+    };
+}): string | undefined;
 /**
  * Wire the Search Mode runtime into a host context. All agent-scoped listeners
  * register per created agent (the scope-filtered dispatch seam), and every
@@ -174,5 +183,21 @@ export declare const WEB_DISABLED_DENIAL = "Web search is switched OFF for this 
  * @param messages - pre-built official UserMessage factories ({ content, source }).
  */
 export declare function installSearchModeRuntime(ctx: WebToolsContext, _deps: SearchModeRuntimeDeps, runtime: SearchModeRuntime, messages: SearchModeMessages): () => void;
-/** Register the slash command, toggling the SAME mode. */
+export type ParsedSearchCommandArg = {
+    kind: "cycle";
+} | {
+    kind: "status";
+} | {
+    kind: "set";
+    mode: SearchMode;
+} | {
+    kind: "invalid";
+    token: string;
+};
+/**
+ * Parse `/search` arguments for IM channels (QQ / Telegram / Feishu / Lark)
+ * and CLI/Chat sessions where there is no interactive toolbar button.
+ */
+export declare function parseSearchCommandArg(rawInput: string): ParsedSearchCommandArg;
+/** Register the slash command, toggling or setting the SAME mode. */
 export declare function registerSearchCommands(ctx: WebToolsContext, runtime: SearchModeRuntime): (() => void) | undefined;

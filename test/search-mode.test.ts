@@ -13,6 +13,8 @@ import { pathToFileURL } from "node:url";
 import {
   SearchModeRuntime,
   installSearchModeRuntime,
+  registerSearchCommands,
+  parseSearchCommandArg,
   createSearchModeMessages,
   searchModeStepMessage,
   webResearchCompleted,
@@ -552,6 +554,189 @@ test("off mode deduplicates consecutive turns, restores mode across session resu
     };
     assert.equal((await legacyStep(1)).length, 1, "legacy host injects initial auto criterion");
     assert.equal((await legacyStep(2)).length, 0, "legacy host deduplicates consecutive auto turns");
+  } finally {
+    cleanup?.();
+    dispose();
+  }
+});
+
+test("child subagent inherits off mode from parent (both at creation and mid-session), but never inherits required", async () => {
+  const r = runtime();
+  const createdListeners: Array<(payload: any) => void> = [];
+  const childListeners = new Map<string, (...args: any[]) => any>();
+  const childCleanups: Array<() => void> = [];
+  let childRestricted = 0;
+  let childGuard: ((exec: { name: string }) => string | undefined) | undefined;
+  let steerCount = 0;
+  let cancelCount = 0;
+
+  const ctx: any = {
+    on: (event: string, listener: (...args: any[]) => any) => {
+      if (event === "agent/created") createdListeners.push(listener);
+      return () => {};
+    },
+  };
+  const makeChild = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    ...extra,
+    ctx: {
+      on: (event: string, listener: (...args: any[]) => any) => {
+        childListeners.set(`${id}:${event}`, listener);
+        return () => childListeners.delete(`${id}:${event}`);
+      },
+      effect: (fn: () => () => void) => {
+        const d = fn();
+        if (d) childCleanups.push(d);
+      },
+      tools: {
+        restrict: () => {
+          childRestricted++;
+          return () => { childRestricted--; };
+        },
+        guard: (fn: (exec: { name: string }) => string | undefined) => {
+          childGuard = fn;
+          return () => { childGuard = undefined; };
+        },
+      },
+    },
+    steer: () => { steerCount++; },
+    cancel: () => { cancelCount++; },
+  });
+
+  const messages = createSearchModeMessages((input) => ({ role: "user", ...(input as object) }));
+  const dispose = installSearchModeRuntime(ctx, { searchAvailable: () => true }, r, messages);
+
+  try {
+    // 1. Parent is OFF before child is created -> child immediately restricted & guarded
+    r.setMode("parent-off", "off");
+    const child1 = makeChild("child-off", { parentId: "parent-off" });
+    createdListeners.forEach((fn) => fn({ agent: child1 }));
+    assert.equal(r.getMode("child-off"), "off");
+    assert.equal(childRestricted, 1);
+    assert.ok(childGuard?.({ name: "web_search" }), "guard blocks web_search on inherited off child");
+    assert.ok(childGuard?.({ name: "web_read" }), "guard blocks web_read on inherited off child");
+    assert.equal(childGuard?.({ name: "fs_read" }), undefined, "guard leaves non-web tools untouched");
+
+    // 2. Parent is REQUIRED before child is created -> child stays auto (does not steer/cancel)
+    r.setMode("parent-req", "required");
+    const child2 = makeChild("child-under-req", { parent: { id: "parent-req" } });
+    createdListeners.forEach((fn) => fn({ agent: child2 }));
+    assert.equal(r.getMode("child-under-req"), "auto");
+    await childListeners.get("child-under-req:agent/pre-step")!({ turn: 1, step: 1 }, async () => ({ kind: "enter", messages: [] }));
+    childListeners.get("child-under-req:agent/turn-stopping")!({ turn: 1 });
+    assert.equal(steerCount, 0);
+    assert.equal(cancelCount, 0);
+
+    // 3. Parent toggles to OFF mid-session -> existing child is immediately blocked by guard & next pre-step
+    r.setMode("parent-req", "off");
+    assert.ok(childGuard?.({ name: "web_fetch" }), "guard immediately blocks web_fetch when parent turns off");
+    const step2 = await childListeners.get("child-under-req:agent/pre-step")!({ turn: 2, step: 1 }, async () => ({ kind: "enter", messages: ["q"] }));
+    assert.ok(step2.messages.some((m: any) => m?.source?.form === "notice"), "child injects off notice when parent turned off");
+  } finally {
+    childCleanups.forEach((d) => d());
+    dispose();
+  }
+});
+
+test("IM /search command supports explicit modes (auto/on/off/status), Chinese aliases, and cycle", async () => {
+  assert.deepEqual(parseSearchCommandArg(""), { kind: "cycle" });
+  assert.deepEqual(parseSearchCommandArg("/search"), { kind: "cycle" });
+  assert.deepEqual(parseSearchCommandArg("on"), { kind: "set", mode: "required" });
+  assert.deepEqual(parseSearchCommandArg("/search 开启"), { kind: "set", mode: "required" });
+  assert.deepEqual(parseSearchCommandArg("OFF"), { kind: "set", mode: "off" });
+  assert.deepEqual(parseSearchCommandArg("关闭"), { kind: "set", mode: "off" });
+  assert.deepEqual(parseSearchCommandArg("auto"), { kind: "set", mode: "auto" });
+  assert.deepEqual(parseSearchCommandArg("智能"), { kind: "set", mode: "auto" });
+  assert.deepEqual(parseSearchCommandArg("status"), { kind: "status" });
+  assert.deepEqual(parseSearchCommandArg("状态"), { kind: "status" });
+  assert.deepEqual(parseSearchCommandArg("bogus"), { kind: "invalid", token: "bogus" });
+
+  const r = runtime(true);
+  let registered: any;
+  const ctx: any = {
+    commands: {
+      register: (def: any) => {
+        registered = def;
+        return () => {};
+      },
+    },
+  };
+  const dispose = registerSearchCommands(ctx, r);
+  assert.ok(registered);
+  assert.equal(registered.name, "search");
+  assert.equal(registered.input?.hint, "[auto|on|off|status]");
+
+  const invoke = (rawInput: string) => registered.handler({ agent: { id: "im-sess-1" }, rawInput });
+
+  // Cycle when empty: auto -> required -> off -> auto
+  assert.equal((await invoke("")).kind, "success");
+  assert.equal(r.getMode("im-sess-1"), "required");
+
+  // Explicit status query
+  const st = await invoke("status");
+  assert.equal(st.kind, "success");
+  assert.ok(st.text.includes("始终联网"));
+  assert.ok(st.text.includes("可用"));
+
+  // Explicit off, then explicit auto
+  assert.equal((await invoke("/search off")).kind, "success");
+  assert.equal(r.getMode("im-sess-1"), "off");
+  assert.equal((await invoke("auto")).kind, "success");
+  assert.equal(r.getMode("im-sess-1"), "auto");
+
+  // Invalid argument returns error without mutating mode
+  const bad = await invoke("unknown_flag");
+  assert.equal(bad.kind, "error");
+  assert.equal(r.getMode("im-sess-1"), "auto");
+
+  dispose?.();
+});
+
+test("Chat Mode session without web tools skips required enforcement (no steer/cancel loop)", async () => {
+  const r = runtime();
+  const listeners = new Map<string, (...args: any[]) => any>();
+  let cleanup: (() => void) | undefined;
+  let steerCount = 0;
+  let cancelCount = 0;
+
+  const ctx: any = {
+    on: (event: string, listener: (...args: any[]) => any) => {
+      listeners.set(event, listener);
+      return () => listeners.delete(event);
+    },
+  };
+  const chatAgent: any = {
+    id: "chat-mode-sess",
+    ctx: {
+      on: ctx.on,
+      effect: (fn: () => () => void) => { cleanup = fn(); },
+      tools: {
+        // Chat Mode minimal allowlist: no web_search / web_fetch / web_read visible
+        view: () => ({ restrictableNames: new Set(["fs_read"]) }),
+      },
+    },
+    steer: () => { steerCount++; },
+    cancel: () => { cancelCount++; },
+  };
+  const messages = createSearchModeMessages((input) => ({ role: "user", ...(input as object) }));
+  const dispose = installSearchModeRuntime(ctx, { searchAvailable: () => true }, r, messages);
+
+  try {
+    r.setMode("chat-mode-sess", "required");
+    listeners.get("agent/created")!({ agent: chatAgent });
+
+    const pre = await listeners.get("agent/pre-step")!(
+      { turn: 1, step: 1 },
+      async () => ({ kind: "enter", messages: ["hello"] }),
+    );
+    const hasRequiredPolicy = pre.messages.some(
+      (m: any) => m?.source?.form === "snapshot" && m?.source?.sections?.[0]?.text?.includes("Web Search is required"),
+    );
+    assert.equal(hasRequiredPolicy, false, "Chat Mode without web tools must not inject required policy");
+
+    listeners.get("agent/turn-stopping")!({ turn: 1 });
+    assert.equal(steerCount, 0);
+    assert.equal(cancelCount, 0);
   } finally {
     cleanup?.();
     dispose();

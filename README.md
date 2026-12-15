@@ -120,11 +120,22 @@ Add to `.cursor/mcp.json` or `claude_desktop_config.json` (configure only the AP
 
 If running from a local clone, replace `"command": "dsh-web-tools-mcp"` with `"command": "node", "args": ["/path/to/dsh-web-tools/bin/mcp-server.js"]`.
 
-#### Claude Code CLI
+#### Claude Code CLI & DSH 0.3.0 Connectors / `cua-mcp`
 
 ```bash
 claude mcp add web-tools -- dsh-web-tools-mcp
 ```
+
+On **DSH 0.3.0+**, you can also register `dsh-web-tools-mcp` in the **Plugins / Connectors** panel (or import it directly from Claude Code / Codex) to expose multi-provider search and `web_read` inside CLI or `cua-mcp` profiles.
+
+---
+
+## DSH 0.2.2 / 0.3.0 Compatibility Notes
+
+- **Supported hosts & runtimes**: Compatible with DSH `0.1.7`, `0.2.x`, and `0.3.0-rc` (React 19 & Cordis 4.1). Standalone MCP requires **Node.js 22+**; when running inside DSH 0.3.x, follow the host's **Node.js 24.22.3+ / 26.13.1+** requirement.
+- **Coexisting with DeepSeek Server-Side Search**: DSH `0.2.2-rc.5+` uses DeepSeek's native server-side search by default for DeepSeek models. To use DeepSeek's official Search API with non-DeepSeek models or inside multi-provider fallback/hedged pools, add the **DeepSeek Web Search API** custom preset; to defer to native server-side search on DeepSeek models, toggle the plugin off in Settings whenever needed.
+- **Remote Web Pairing, Mobile & IM channels**: Paired remote browsers and mobile devices can toggle per-session search mode and read social post cards, while API keys and provider settings remain locked to the local host machine. In IM plugins (QQ, Telegram, Feishu/Lark), `/search` controls the mode and results fall back cleanly to Markdown.
+- **Role alongside DSH 0.3.0 Computer Use (CUA)**: CUA targets general desktop GUI automation, whereas `dsh-web-tools` provides dedicated CDP network capture, comment extraction, and per-platform serialization for Xiaohongshu and X with minimal context overhead.
 
 ---
 
@@ -158,14 +169,15 @@ Query hints such as recency (`2026`, `latest`, `this week`), `site:github.com`, 
 
 ### 3. Custom Search Sources & Presets
 
-Click **Add Custom Search Source** to connect internal search services or regional APIs. Six one-click templates are built in:
+Click **Add Custom Search Source** to connect internal search services or regional APIs. Seven one-click templates are built in:
 
-1. **Zhipu Web Search (BigModel)** (`open.bigmodel.cn`)
-2. **Bocha Web Search** (`api.bochaai.com`)
-3. **Serper (Google)** (`google.serper.dev`)
-4. **SearXNG** (self-hosted JSON API)
-5. **Elasticsearch / OpenSearch** (`/_search` with `multi_match` body template)
-6. **Tavily Compatible Gateway**
+1. **DeepSeek Web Search API** (`api.deepseek.com/v1/tools/search`)
+2. **Zhipu Web Search (BigModel)** (`open.bigmodel.cn`)
+3. **Bocha Web Search** (`api.bochaai.com`)
+4. **Serper (Google)** (`google.serper.dev`)
+5. **SearXNG** (self-hosted JSON API)
+6. **Elasticsearch / OpenSearch** (`/_search` with `multi_match` body template)
+7. **Tavily Compatible Gateway**
 
 For arbitrary REST JSON endpoints, switch to **Custom JSON API** to configure headers, URL parameters, or nested JSON body templates (`{{query}}`, `{{maxResults}}`, `{{apiKey}}`) along with response dot-paths (`itemsPath`, `urlPath`, `titlePath`, `snippetPath`).
 

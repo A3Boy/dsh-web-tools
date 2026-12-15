@@ -396,3 +396,61 @@ test("image-proxy validates domain and returns 400/403 appropriately", async () 
   await h(r2.req, r2.res);
   assert.equal(r2.res.statusCode, 403);
 });
+
+// ---- security: session plane allows paired remote, config plane stays local ----
+
+test("remote authenticated client can read and toggle search-mode (session plane)", async () => {
+  const host = "my-workstation.local:3080";
+  const setRes = await call(
+    "search-mode/set",
+    { sessionId: "remote-sess-1", mode: "required" },
+    { host, headers: { origin: `http://${host}`, cookie: "dsh_session=abc123" } },
+  );
+  assert.equal(setRes.status, 200);
+  assert.equal(setRes.body.ok, true);
+  assert.equal(setRes.body.value.mode, "required");
+
+  const getRes = await call(
+    "search-mode/get",
+    { sessionId: "remote-sess-1" },
+    { host, headers: { origin: `http://${host}`, authorization: "Bearer token-xyz" } },
+  );
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.body.ok, true);
+});
+
+test("remote unauthenticated client is rejected (403) on search-mode/set", async () => {
+  const host = "192.168.1.50:3080";
+  const { status } = await call(
+    "search-mode/set",
+    { sessionId: "remote-sess-2", mode: "off" },
+    { host, headers: { origin: `http://${host}` } },
+  );
+  assert.equal(status, 403);
+});
+
+test("remote authenticated client is still rejected (403) on config/save and credentials/set", async () => {
+  const host = "192.168.1.50:3080";
+  const headers = { origin: `http://${host}`, cookie: "dsh_session=abc123" };
+  const credRes = await call("credentials/set", { provider: "tavily", value: "SECRET" }, { host, headers });
+  assert.equal(credRes.status, 403);
+  const saveRes = await call("config/save", { defaultProvider: "exa" }, { host, headers });
+  assert.equal(saveRes.status, 403);
+});
+
+test("cross-site request with cookie is rejected (403) even on session plane", async () => {
+  const host = "my-workstation.local:3080";
+  const { status } = await call(
+    "search-mode/set",
+    { sessionId: "remote-sess-3", mode: "off" },
+    {
+      host,
+      headers: {
+        origin: `http://${host}`,
+        cookie: "dsh_session=abc123",
+        "sec-fetch-site": "cross-site",
+      },
+    },
+  );
+  assert.equal(status, 403);
+});

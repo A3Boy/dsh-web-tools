@@ -17,6 +17,67 @@ export class SpecializedSourceRegistry {
   private fallbackSearchProvider?: WebSearchProviderLike;
   private fallbackFetchProvider?: WebFetchProviderLike;
   private platformEnabled: Record<string, boolean> = { xiaohongshu: true, x: true };
+  private platformQueues = new Map<SpecializedPlatformId, Promise<void>>();
+
+  /**
+   * Serialize native platform calls per platform (`xiaohongshu` and `x` run in
+   * independent FIFO queues) so parallel tool calls never collide on a shared
+   * browser tab or trigger anti-bot rate spikes.
+   */
+  private enqueuePlatformOp<T>(
+    platform: SpecializedPlatformId,
+    signal: AbortSignal | undefined,
+    task: () => Promise<T>,
+  ): Promise<T> {
+    if (signal?.aborted) {
+      const err = new Error("Platform operation aborted");
+      err.name = "AbortError";
+      return Promise.reject(err);
+    }
+
+    const prev = this.platformQueues.get(platform) ?? Promise.resolve();
+    let releaseQueue!: () => void;
+    const nextQueue = new Promise<void>((resolve) => {
+      releaseQueue = resolve;
+    });
+    this.platformQueues.set(platform, nextQueue);
+
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+        const err = new Error("Platform operation aborted");
+        err.name = "AbortError";
+        reject(err);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+
+      prev.then(async () => {
+        try {
+          if (settled || signal?.aborted) {
+            onAbort();
+            return;
+          }
+          const result = await task();
+          if (!settled) {
+            settled = true;
+            signal?.removeEventListener("abort", onAbort);
+            resolve(result);
+          }
+        } catch (err) {
+          if (!settled) {
+            settled = true;
+            signal?.removeEventListener("abort", onAbort);
+            reject(err);
+          }
+        } finally {
+          releaseQueue();
+        }
+      });
+    });
+  }
 
   registerSource(source: SpecializedSource): void {
     this.sources.set(source.id, source);
@@ -153,7 +214,9 @@ export class SpecializedSourceRegistry {
     }
 
     const nativeQuery = refinePlatformQuery(req?.hints?.cleanQuery?.trim() || query);
-    const outcome = await source.search(nativeQuery, req, signal);
+    const outcome = await this.enqueuePlatformOp(platform, signal, () =>
+      source.search(nativeQuery, req, signal),
+    );
     // If native search succeeded (even 0 results), keep native outcome!
     if (outcome.error === undefined) {
       return { ...outcome, retrievalMode: "native-browser" };
@@ -224,7 +287,9 @@ export class SpecializedSourceRegistry {
       return fallbackFetchToGeneralWeb(url, this.fallbackFetchProvider, signal);
     }
 
-    const outcome = await source.fetch(url, signal);
+    const outcome = await this.enqueuePlatformOp(targetPlatform, signal, () =>
+      source.fetch(url, signal),
+    );
     if (outcome.error === undefined && outcome.item) {
       // Sources may legitimately serve success from a non-browser channel
       // (e.g. X's public syndication endpoint is tagged "public-api"); keep

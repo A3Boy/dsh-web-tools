@@ -11,7 +11,6 @@
  * @module
  */
 import { useState, useEffect } from "react";
-import type { CSSProperties } from "react";
 import { text, surface, state as stateColor } from "./theme.ts";
 import type { TFunc } from "./WebToolsSection.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
@@ -41,77 +40,6 @@ export interface CustomProviderFieldsProps {
   onValidationErrorChange?: (error: string | null) => void;
 }
 
-const inputStyle: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "7px 10px",
-  borderRadius: 6,
-  border: `1px solid ${surface.border}`,
-  background: surface.layer2,
-  color: text.primary,
-  fontFamily: "inherit",
-  fontSize: 13,
-};
-
-const labelStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: text.secondary,
-  marginBottom: 4,
-  display: "block",
-};
-
-const groupStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
-  padding: "12px 14px",
-  borderRadius: 8,
-  background: surface.layer1,
-  border: `1px solid ${surface.border}`,
-};
-
-const codeBoxStyle: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "8px 10px",
-  borderRadius: 6,
-  border: `1px solid ${surface.border}`,
-  background: surface.layer2,
-  color: text.primary,
-  fontFamily: "var(--ds-font-family-code, ui-monospace, Menlo, Consolas, monospace)",
-  fontSize: 12,
-  lineHeight: 1.5,
-  resize: "vertical",
-};
-
-const secondaryBtnStyle: CSSProperties = {
-  padding: "4px 10px",
-  borderRadius: 5,
-  border: `1px solid ${surface.border}`,
-  background: surface.layer1,
-  color: text.primary,
-  fontSize: 12,
-  cursor: "pointer",
-  fontFamily: "inherit",
-  alignSelf: "flex-start",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 4,
-};
-
-const iconBtnStyle: CSSProperties = {
-  padding: "6px 8px",
-  borderRadius: 5,
-  border: `1px solid ${surface.border}`,
-  background: surface.layer1,
-  color: text.secondary,
-  cursor: "pointer",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-};
-
 export function CustomProviderFields(props: CustomProviderFieldsProps) {
   const {
     t,
@@ -127,6 +55,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
 
   const currentMode = accessModeOf(draft.protocol);
   const [advancedOpen, setAdvancedOpen] = useState(draft.protocol === "generic-json");
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const [bodyMode, setBodyMode] = useState<"standard" | "template">(() =>
     draft.request?.bodyTemplate ? "template" : "standard",
@@ -310,6 +239,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
       },
     });
 
+    setActivePresetId(null);
     setAdvancedOpen(mode === "custom");
   };
 
@@ -328,6 +258,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
     (draft.endpoint.baseUrl.includes(":8080") || draft.endpoint.baseUrl.toLowerCase().includes("searx"));
 
   const handleApplyPreset = (preset: CustomPreset) => {
+    setActivePresetId(preset.id);
     onChange({
       ...preset.draft,
       enabled: draft.enabled ?? true,
@@ -336,29 +267,21 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {/* 0. Preset Templates Quick-Bar */}
       <div>
-        <label style={labelStyle}>{t("presetTemplatesLabel")}</label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        <label className="dswt-field-label">{t("presetTemplatesLabel")}</label>
+        <div className="dswt-preset-grid">
           {CUSTOM_PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
-              style={{
-                ...secondaryBtnStyle,
-                padding: "3px 9px",
-                fontSize: 11,
-                borderRadius: 12,
-                cursor: "pointer",
-                border: `1px solid ${surface.border}`,
-                background: surface.layer2,
-                color: text.primary,
-              }}
+              className={`dswt-preset-chip${activePresetId === p.id ? " active" : ""}`}
               title={p.description}
               onClick={() => handleApplyPreset(p)}
             >
-              + {p.name}
+              <span>+</span>
+              <span>{p.name}</span>
             </button>
           ))}
         </div>
@@ -366,7 +289,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
 
       {/* 1. Access Mode Selection (Three Parallel Paths) */}
       <div>
-        <label style={labelStyle}>{t("accessModeLabel")}</label>
+        <label className="dswt-field-label">{t("accessModeLabel")}</label>
         <SegmentedControl<CustomAccessMode>
           style={{ width: "100%" }}
           options={[
@@ -377,7 +300,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
           value={currentMode}
           onChange={handleAccessModeChange}
         />
-        <div style={{ marginTop: 6, fontSize: 12, color: text.tertiary, lineHeight: 1.4 }}>
+        <div style={{ marginTop: 6, fontSize: 12, color: text.tertiary, lineHeight: 1.45 }}>
           {currentMode === "compatible" && t("compatibleProtocolDesc")}
           {currentMode === "template" && t("templateProtocolDesc")}
           {currentMode === "custom" && t("customProtocolDesc")}
@@ -385,20 +308,31 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
       </div>
 
       {/* 2. Basic Info: Name & Address */}
-      <div style={groupStyle}>
-        <div>
-          <label style={labelStyle}>{t("customProviderName")}</label>
-          <input
-            style={inputStyle}
-            value={draft.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-            placeholder={t("customProviderNamePlaceholder")}
-          />
+      <div className="dswt-field-card">
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div>
+            <label className="dswt-field-label">{t("customProviderName")}</label>
+            <input
+              className="dswt-field-input"
+              value={draft.name}
+              onChange={(e) => onChange({ name: e.target.value })}
+              placeholder={t("customProviderNamePlaceholder")}
+            />
+          </div>
+          <div>
+            <label className="dswt-field-label">{t("customProviderDescription")}</label>
+            <input
+              className="dswt-field-input"
+              value={draft.description ?? ""}
+              onChange={(e) => onChange({ description: e.target.value })}
+              placeholder={t("customProviderDescriptionPlaceholder")}
+            />
+          </div>
         </div>
         <div>
-          <label style={labelStyle}>{t("serviceAddress")}</label>
+          <label className="dswt-field-label">{t("serviceAddress")}</label>
           <input
-            style={inputStyle}
+            className="dswt-field-input"
             value={draft.endpoint.baseUrl}
             onChange={(e) =>
               onChange({
@@ -419,12 +353,13 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
               onClick={() => handleAccessModeChange("template")}
               style={{
                 marginTop: 6,
-                padding: "3px 8px",
-                borderRadius: 4,
+                padding: "4px 9px",
+                borderRadius: 6,
                 border: "none",
-                background: "rgba(59, 130, 246, 0.1)",
-                color: "var(--dsw-alias-brand-primary, #3b82f6)",
+                background: "color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)",
+                color: "var(--dsw-alias-brand-primary)",
                 fontSize: 11,
+                fontWeight: 500,
                 cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
@@ -435,19 +370,10 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
             </button>
           )}
         </div>
-        <div>
-          <label style={labelStyle}>{t("customProviderDescription")}</label>
-          <input
-            style={inputStyle}
-            value={draft.description ?? ""}
-            onChange={(e) => onChange({ description: e.target.value })}
-            placeholder={t("customProviderDescriptionPlaceholder")}
-          />
-        </div>
       </div>
 
       {/* 3. Authentication & Key Management */}
-      <div style={groupStyle}>
+      <div className="dswt-field-card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: text.primary }}>{t("authMode")}</div>
           {currentMode === "template" && draft.auth.mode === "none" && (
@@ -485,9 +411,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
 
         {draft.auth.mode === "api-key-header" && (
           <div>
-            <label style={labelStyle}>{t("authHeaderName")}</label>
+            <label className="dswt-field-label">{t("authHeaderName")}</label>
             <input
-              style={inputStyle}
+              className="dswt-field-input"
               value={draft.auth.headerName ?? "x-api-key"}
               onChange={(e) =>
                 onChange({
@@ -502,18 +428,18 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
         {draft.auth.mode === "basic" ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div>
-              <label style={labelStyle}>{t("username")}</label>
+              <label className="dswt-field-label">{t("username")}</label>
               <input
-                style={inputStyle}
+                className="dswt-field-input"
                 value={credentialValue}
                 onChange={(e) => onCredentialChange(e.target.value)}
                 placeholder={hasStoredCredential ? t("apiKeyConfigured") : t("username")}
               />
             </div>
             <div>
-              <label style={labelStyle}>{t("password")}</label>
+              <label className="dswt-field-label">{t("password")}</label>
               <input
-                style={inputStyle}
+                className="dswt-field-input"
                 type="password"
                 value={basicPassword}
                 onChange={(e) => onBasicPasswordChange?.(e.target.value)}
@@ -523,7 +449,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
           </div>
         ) : draft.auth.mode !== "none" ? (
           <div>
-            <label style={labelStyle}>
+            <label className="dswt-field-label">
               {t("credentialValue")}
               {hasStoredCredential && !credentialValue && (
                 <span style={{ marginLeft: 8, color: stateColor.success, fontSize: 11 }}>
@@ -532,7 +458,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
               )}
             </label>
             <input
-              style={inputStyle}
+              className="dswt-field-input"
               type="password"
               value={credentialValue}
               onChange={(e) => onCredentialChange(e.target.value)}
@@ -543,24 +469,11 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
       </div>
 
       {/* 4. Advanced Interface & Mapping (Folded by default for presets, open for custom) */}
-      <div style={{ border: `1px solid ${surface.border}`, borderRadius: 8, overflow: "hidden" }}>
+      <div className="dswt-disclosure-card">
         <button
           type="button"
           onClick={() => setAdvancedOpen(!advancedOpen)}
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "10px 14px",
-            background: surface.layer1,
-            border: "none",
-            color: text.primary,
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: "pointer",
-            fontFamily: "inherit",
-          }}
+          className="dswt-disclosure-trigger"
         >
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
             <span>{t("advancedMappingFold")}</span>
@@ -581,7 +494,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
         </button>
 
         {advancedOpen && (
-          <div style={{ padding: "12px 14px", background: surface.layer2, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="dswt-disclosure-body">
             {/* Request Settings */}
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: text.secondary, marginBottom: 8 }}>
@@ -589,9 +502,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
-                  <label style={labelStyle}>{t("searchPath")}</label>
+                  <label className="dswt-field-label">{t("searchPath")}</label>
                   <input
-                    style={inputStyle}
+                    className="dswt-field-input"
                     value={draft.endpoint.searchPath}
                     onChange={(e) =>
                       onChange({
@@ -602,9 +515,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{t("method")}</label>
+                  <label className="dswt-field-label">{t("method")}</label>
                   <select
-                    style={{ ...inputStyle, cursor: "pointer" }}
+                    className="dswt-field-select"
                     value={draft.endpoint.method}
                     onChange={(e) =>
                       onChange({
@@ -619,8 +532,8 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
               </div>
 
               {draft.endpoint.method === "POST" && (
-                <div style={{ marginTop: 8 }}>
-                  <label style={labelStyle}>{t("encoding")}</label>
+                <div style={{ marginTop: 10 }}>
+                  <label className="dswt-field-label">{t("encoding")}</label>
                   <SegmentedControl<CustomEncoding>
                     style={{ width: "100%" }}
                     options={[
@@ -640,8 +553,8 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
 
               {/* Request Parameters / Body / Headers */}
               {draft.endpoint.method === "POST" && draft.endpoint.encoding === "json" ? (
-                <div style={{ marginTop: 8 }}>
-                  <label style={labelStyle}>{t("requestBodyMode")}</label>
+                <div style={{ marginTop: 10 }}>
+                  <label className="dswt-field-label">{t("requestBodyMode")}</label>
                   <SegmentedControl<"standard" | "template">
                     style={{ width: "100%" }}
                     options={[
@@ -680,11 +593,11 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   />
 
                   {bodyMode === "standard" ? (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
                       <div>
-                        <label style={labelStyle}>{t("queryField")}</label>
+                        <label className="dswt-field-label">{t("queryField")}</label>
                         <input
-                          style={inputStyle}
+                          className="dswt-field-input"
                           value={draft.request?.queryField ?? "q"}
                           onChange={(e) =>
                             onChange({
@@ -695,9 +608,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                         />
                       </div>
                       <div>
-                        <label style={labelStyle}>{t("limitField")}</label>
+                        <label className="dswt-field-label">{t("limitField")}</label>
                         <input
-                          style={inputStyle}
+                          className="dswt-field-input"
                           value={draft.request?.limitField ?? ""}
                           onChange={(e) =>
                             onChange({
@@ -709,10 +622,10 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                       </div>
                     </div>
                   ) : (
-                    <div style={{ marginTop: 8 }}>
-                      <label style={labelStyle}>{t("bodyTemplateLabel")}</label>
+                    <div style={{ marginTop: 10 }}>
+                      <label className="dswt-field-label">{t("bodyTemplateLabel")}</label>
                       <textarea
-                        style={codeBoxStyle}
+                        className="dswt-field-textarea"
                         rows={5}
                         value={bodyTemplateText}
                         placeholder={'{\n  "query": "{{query}}",\n  "max_results": "{{maxResults}}"\n}'}
@@ -745,8 +658,8 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   )}
                 </div>
               ) : draft.endpoint.encoding === "query" ? (
-                <div style={{ marginTop: 8 }}>
-                  <label style={labelStyle}>{t("paramsMode")}</label>
+                <div style={{ marginTop: 10 }}>
+                  <label className="dswt-field-label">{t("paramsMode")}</label>
                   <SegmentedControl<"standard" | "template">
                     style={{ width: "100%" }}
                     options={[
@@ -780,11 +693,11 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   />
 
                   {paramsMode === "standard" ? (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
                       <div>
-                        <label style={labelStyle}>{t("queryField")}</label>
+                        <label className="dswt-field-label">{t("queryField")}</label>
                         <input
-                          style={inputStyle}
+                          className="dswt-field-input"
                           value={draft.request?.queryField ?? "q"}
                           onChange={(e) =>
                             onChange({
@@ -795,9 +708,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                         />
                       </div>
                       <div>
-                        <label style={labelStyle}>{t("limitField")}</label>
+                        <label className="dswt-field-label">{t("limitField")}</label>
                         <input
-                          style={inputStyle}
+                          className="dswt-field-input"
                           value={draft.request?.limitField ?? ""}
                           onChange={(e) =>
                             onChange({
@@ -809,18 +722,18 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                       </div>
                     </div>
                   ) : (
-                    <div style={{ marginTop: 8 }}>
+                    <div style={{ marginTop: 10 }}>
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         {Object.entries(draft.request?.paramsTemplate ?? {}).map(([pKey, pVal], idx) => (
                           <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "center" }}>
                             <input
-                              style={inputStyle}
+                              className="dswt-field-input"
                               value={pKey}
                               placeholder={t("paramKeyPlaceholder")}
                               onChange={(e) => updateParamKey(pKey, e.target.value)}
                             />
                             <input
-                              style={inputStyle}
+                              className="dswt-field-input"
                               value={pVal}
                               placeholder={t("paramValPlaceholder")}
                               onChange={(e) => updateParamValue(pKey, e.target.value)}
@@ -828,7 +741,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                             <button
                               type="button"
                               onClick={() => removeParam(pKey)}
-                              style={iconBtnStyle}
+                              className="dswt-icon-btn"
                               title={t("deleteLabel") || "Delete"}
                             >
                               <IconTrashOutline16 size={14} />
@@ -838,7 +751,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                         <button
                           type="button"
                           onClick={addParam}
-                          style={secondaryBtnStyle}
+                          className="dswt-secondary-btn"
                         >
                           {t("addParam")}
                         </button>
@@ -850,11 +763,11 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   )}
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
                   <div>
-                    <label style={labelStyle}>{t("queryField")}</label>
+                    <label className="dswt-field-label">{t("queryField")}</label>
                     <input
-                      style={inputStyle}
+                      className="dswt-field-input"
                       value={draft.request?.queryField ?? "q"}
                       onChange={(e) =>
                         onChange({
@@ -865,9 +778,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                     />
                   </div>
                   <div>
-                    <label style={labelStyle}>{t("limitField")}</label>
+                    <label className="dswt-field-label">{t("limitField")}</label>
                     <input
-                      style={inputStyle}
+                      className="dswt-field-input"
                       value={draft.request?.limitField ?? ""}
                       onChange={(e) =>
                         onChange({
@@ -881,8 +794,8 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
               )}
 
               {/* Custom Request Headers */}
-              <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${surface.border}` }}>
-                <label style={labelStyle}>{t("customHeaders")}</label>
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${surface.border}` }}>
+                <label className="dswt-field-label">{t("customHeaders")}</label>
                 <div style={{ fontSize: 11, color: text.tertiary, marginBottom: 8 }}>
                   {t("customHeadersDesc")}
                 </div>
@@ -890,13 +803,13 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   {Object.entries(draft.request?.headers ?? {}).map(([hKey, hVal], idx) => (
                     <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "center" }}>
                       <input
-                        style={inputStyle}
+                        className="dswt-field-input"
                         value={hKey}
                         placeholder={t("headerNamePlaceholder")}
                         onChange={(e) => updateHeaderKey(hKey, e.target.value)}
                       />
                       <input
-                        style={inputStyle}
+                        className="dswt-field-input"
                         value={hVal}
                         placeholder={t("headerValuePlaceholder")}
                         onChange={(e) => updateHeaderValue(hKey, e.target.value)}
@@ -904,7 +817,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                       <button
                         type="button"
                         onClick={() => removeHeader(hKey)}
-                        style={iconBtnStyle}
+                        className="dswt-icon-btn"
                         title={t("deleteLabel") || "Delete"}
                       >
                         <IconTrashOutline16 size={14} />
@@ -914,7 +827,7 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   <button
                     type="button"
                     onClick={addHeader}
-                    style={secondaryBtnStyle}
+                    className="dswt-secondary-btn"
                   >
                     {t("addHeader")}
                   </button>
@@ -923,15 +836,15 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
             </div>
 
             {/* Response Mapping */}
-            <div style={{ paddingTop: 8, borderTop: `1px solid ${surface.border}` }}>
+            <div style={{ paddingTop: 12, borderTop: `1px solid ${surface.border}` }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: text.secondary, marginBottom: 8 }}>
                 {t("responseMappingSettings")}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
-                  <label style={labelStyle}>{t("itemsPath")}</label>
+                  <label className="dswt-field-label">{t("itemsPath")}</label>
                   <input
-                    style={inputStyle}
+                    className="dswt-field-input"
                     value={draft.response?.itemsPath ?? "results"}
                     onChange={(e) =>
                       onChange({
@@ -942,9 +855,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{t("urlPath")}</label>
+                  <label className="dswt-field-label">{t("urlPath")}</label>
                   <input
-                    style={inputStyle}
+                    className="dswt-field-input"
                     value={draft.response?.urlPath ?? "url"}
                     onChange={(e) =>
                       onChange({
@@ -956,11 +869,11 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
                 <div>
-                  <label style={labelStyle}>{t("titlePath")}</label>
+                  <label className="dswt-field-label">{t("titlePath")}</label>
                   <input
-                    style={inputStyle}
+                    className="dswt-field-input"
                     value={draft.response?.titlePath ?? ""}
                     onChange={(e) =>
                       onChange({
@@ -976,9 +889,9 @@ export function CustomProviderFields(props: CustomProviderFieldsProps) {
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{t("snippetPath")}</label>
+                  <label className="dswt-field-label">{t("snippetPath")}</label>
                   <input
-                    style={inputStyle}
+                    className="dswt-field-input"
                     value={draft.response?.snippetPath ?? ""}
                     onChange={(e) =>
                       onChange({

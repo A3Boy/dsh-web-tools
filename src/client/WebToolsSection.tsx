@@ -135,6 +135,8 @@ function ProviderRow(props: {
   inOrder: boolean;
   /** Show the "首选" text — only for the first entry in ordered policy. */
   showPreferred: boolean;
+  /** 1-based position in the active routing order when in edit mode. */
+  rank?: number;
   isLast: boolean;
   /** In-place ordering edit mode (grip + remove), replacing the drag handle. */
   editMode?: boolean;
@@ -150,7 +152,7 @@ function ProviderRow(props: {
   onClick: () => void;
 }) {
   const {
-    t, p, quota, testResult, inOrder, showPreferred, isLast,
+    t, p, quota, testResult, inOrder, showPreferred, rank, isLast,
     editMode, isDragging, isOver,
     onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd, onRemove, onAdd,
     onClick,
@@ -178,10 +180,13 @@ function ProviderRow(props: {
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
           title={t("editOrder")}
-          style={{ display: "inline-flex", alignItems: "center", padding: "2px 0", cursor: "grab" }}
+          className="dswt-drag-handle"
         >
           <GripIcon />
         </span>
+      )}
+      {editMode && rank !== undefined && (
+        <span className="dswt-rank-badge">{rank}</span>
       )}
       {PROVIDER_BRAND[p.name] ? (
         <img src={PROVIDER_BRAND[p.name].icon} alt="" width={22} height={22} style={{ borderRadius: 5, flex: "none" }} />
@@ -227,32 +232,15 @@ function ProviderRow(props: {
           onClick={(e) => { e.stopPropagation(); onRemove?.(); }}
           aria-label={t("removeFromChain")}
           title={t("removeFromChain")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 20,
-            height: 20,
-            borderRadius: 5,
-            border: "none",
-            background: stateColor.danger,
-            color: "#fff",
-            cursor: "pointer",
-            padding: 0,
-            flex: "none",
-            transition: "opacity .15s ease",
-            outline: "none",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.85")}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+          className="dswt-remove-chain-btn"
         >
           <svg width="10" height="2" viewBox="0 0 10 2" fill="currentColor">
-            <rect width="10" height="2" rx="0.5" />
+            <rect width="10" height="2" rx="1" />
           </svg>
         </button>
       )}
       {editMode && !inOrder && (
-        <Button size="sm" variant="outline" onClick={() => onAdd?.()} style={{ padding: "0 8px", height: 24, flex: "none" }}>
+        <Button size="sm" variant="outline" onClick={() => onAdd?.()} style={{ padding: "0 10px", height: 26, flex: "none" }}>
           {t("addToChain")}
         </Button>
       )}
@@ -297,8 +285,9 @@ function ProviderRow(props: {
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
+      className={isOver ? "dswt-provider-drop-over" : undefined}
       style={{
-        background: isOver ? surface.hover : isDragging ? surface.layer2 : undefined,
+        background: isDragging ? surface.layer2 : undefined,
         opacity: isDragging ? 0.4 : 1,
         transition: "background .12s ease",
       }}
@@ -493,6 +482,7 @@ export function WebToolsSection(props: SectionProps) {
   const [quotas, setQuotas] = useState<Record<string, QuotaView> | null>(null);
   const [versionInfo, setVersionInfo] = useState<VersionCheckView | null>(null);
   const [error, setError] = useState("");
+  const [forbiddenRemote, setForbiddenRemote] = useState(false);
   const [saving, setSaving] = useState(false);
   const [detailFor, setDetailFor] = useState<string | null>(null);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
@@ -568,9 +558,16 @@ export function WebToolsSection(props: SectionProps) {
       // a read landing inside that window would otherwise repaint the old order.
       setConfig(pendingOrder.current ? applyRoutingResult(cfg, pendingOrder.current) : cfg);
       setError("");
+      setForbiddenRemote(false);
     } catch (e) {
       if (mounted.current && readSeq.current.accept(seq)) {
-        setError(e instanceof Error ? e.message : String(e));
+        if (e instanceof WebToolsApiError && e.code === "forbidden") {
+          setForbiddenRemote(true);
+          setError("");
+        } else {
+          setForbiddenRemote(false);
+          setError(e instanceof Error ? e.message : String(e));
+        }
       }
     }
 
@@ -636,6 +633,24 @@ export function WebToolsSection(props: SectionProps) {
   }, []);
 
   if (!config) {
+    if (forbiddenRemote) {
+      return (
+        <div
+          style={{
+            padding: "16px",
+            borderRadius: "10px",
+            border: `1px solid ${surface.border}`,
+            background: surface.layer1,
+            color: text.primary,
+            fontSize: 13,
+            lineHeight: 1.6,
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>{t("remoteConfigRestrictedTitle")}</div>
+          <div style={{ color: text.secondary }}>{t("remoteConfigRestrictedDesc")}</div>
+        </div>
+      );
+    }
     return (
       <div style={{ padding: "12px 0", color: text.tertiary, fontSize: 14 }}>
         {error ? `${t("webToolsError")}: ${error}` : t("loading")}
@@ -999,27 +1014,44 @@ export function WebToolsSection(props: SectionProps) {
       {editingOrder && (
         <section>
           <SettingsGroup title={t("routingPolicySection")}>
-            <div style={{ padding: "10px 14px" }}>
-              <SegmentedControl
-                style={{ display: "flex", width: "100%" }}
-                options={[
-                  { value: "ordered", label: t("routingPolicyShort.ordered"), title: t("routingPolicy.ordered") },
-                  { value: "round-robin", label: t("routingPolicyShort.round-robin"), title: t("routingPolicy.round-robin") },
-                  { value: "random", label: t("routingPolicyShort.random"), title: t("routingPolicy.random") },
-                  { value: "adaptive", label: t("routingPolicyShort.adaptive"), title: t("routingPolicy.adaptive") },
-                  { value: "fastest", label: t("routingPolicyShort.fastest"), title: t("routingPolicy.fastest") },
-                  { value: "cheapest", label: t("routingPolicyShort.cheapest"), title: t("routingPolicy.cheapest") },
-                ]}
-                value={config.searchRoutingPolicy ?? "ordered"}
-                onChange={(v) => saveOrder(liveOrder(), v as SearchRoutingPolicy)}
-                size="sm"
-              />
-              <div style={{ marginTop: 8, fontSize: 12, color: text.tertiary }}>
+            <div className="dswt-strategy-section">
+              <div
+                role="radiogroup"
+                aria-label={t("routingPolicySection")}
+                className="dswt-policy-grid"
+              >
+                {(
+                  [
+                    "ordered",
+                    "round-robin",
+                    "random",
+                    "adaptive",
+                    "fastest",
+                    "cheapest",
+                  ] as const
+                ).map((policyValue) => {
+                  const selected = (config.searchRoutingPolicy ?? "ordered") === policyValue;
+                  return (
+                    <button
+                      key={policyValue}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      title={t(`routingPolicyHint.${policyValue}`)}
+                      onClick={() => saveOrder(liveOrder(), policyValue)}
+                      className={`dswt-policy-tile${selected ? " selected" : ""}`}
+                    >
+                      {t(`routingPolicy.${policyValue}`)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="dswt-strategy-hint">
                 {t(`routingPolicyHint.${config.searchRoutingPolicy ?? "ordered"}`)}
               </div>
             </div>
-            <div style={{ padding: "10px 14px", borderTop: `1px solid ${surface.border}` }}>
-              <div style={{ marginBottom: 8, fontSize: 12, fontWeight: 600, color: text.secondary }}>
+            <div className="dswt-strategy-section">
+              <div className="dswt-strategy-label">
                 {t("retrievalStrategyLabel")}
               </div>
               <SegmentedControl
@@ -1033,9 +1065,8 @@ export function WebToolsSection(props: SectionProps) {
                 onChange={(v) =>
                   saveOrder(liveOrder(), config.searchRoutingPolicy ?? "ordered", v as RetrievalStrategy)
                 }
-                size="sm"
               />
-              <div style={{ marginTop: 8, fontSize: 12, color: text.tertiary }}>
+              <div className="dswt-strategy-hint">
                 {t(`retrievalStrategyHint.${config.retrievalStrategy ?? "single"}`)}
               </div>
             </div>
@@ -1177,6 +1208,8 @@ export function WebToolsSection(props: SectionProps) {
         >
           {renderedProviders.map((p, idx) => {
             const testResult = providerTestResults[p.name];
+            const orderIdx = orderedProviders.indexOf(p.name);
+            const inOrder = orderIdx >= 0;
             const isDragging = editingOrder && dragProvider.current === p.name;
             const isOver = editingOrder && overProvider === p.name && dragProvider.current !== null && dragProvider.current !== p.name;
             return (
@@ -1186,7 +1219,8 @@ export function WebToolsSection(props: SectionProps) {
                 p={p}
                 quota={quotas?.[p.name]}
                 testResult={testResult}
-                inOrder={orderedProviders.includes(p.name)}
+                inOrder={inOrder}
+                rank={inOrder ? orderIdx + 1 : undefined}
                 showPreferred={showPreferredFor(p.name)}
                 isLast={idx === renderedProviders.length - 1}
                 editMode={editingOrder}
