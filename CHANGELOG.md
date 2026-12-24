@@ -7,6 +7,19 @@ All notable changes to `dsh-web-tools` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-24
+
+### Added
+- **Independent Social Post Card Toggle (#21)**:
+  - Added `showSocialPostCard` (default `true`) across Host config, `ConfigView`, `/web-tools/api/config`, and `/web-tools/api/social-posts/recent` so users can hide the end-of-reply Xiaohongshu / X post recommendation card without disabling platform search.
+  - Added the **Show post recommendation cards** (`显示帖子推荐卡片`) switch under **Settings → Web Search → Platform Search Sources** with instant client-side sync (`useSyncExternalStore`) and zh/en copy parity.
+
+### Fixed
+- **Stale Social Cache Bleeding Across Unrelated Turns (#21)**:
+  - Updated `TurnTailPicker` / `findSearchForTurn` so turns that were inspected and ran no `web_search` never fall back to earlier turns or cached `social-posts/recent` results.
+  - When `showSocialPostCard` is `false`, `POST /web-tools/api/social-posts/recent` returns `{ enabled: false, recent: [] }` to suppress cached posts on both local and paired remote clients.
+  - Deduplicated concurrent `social-posts/recent` fetches across mounted pickers.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

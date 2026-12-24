@@ -470,6 +470,7 @@ async function handleConfigGet(deps: RouteDeps): Promise<ConfigView> {
     searchRoutingPolicy: (cfg.searchRoutingPolicy as SearchRoutingPolicy) ?? "ordered",
     retrievalStrategy: (cfg.retrievalStrategy as RetrievalStrategy) ?? "single",
     platformEnabled,
+    showSocialPostCard: cfg.showSocialPostCard !== false,
     providers,
     outboundAuthorizations: (cfg.outboundAuthorizations as OutboundAuthorization[]) ?? [],
   };
@@ -493,6 +494,7 @@ async function handleConfigSave(deps: RouteDeps, payload: unknown) {
     patch.platformEnabled = p.platformEnabled;
     deps.sourceRegistry.setPlatformEnabled(p.platformEnabled as Record<string, boolean>);
   }
+  if (typeof p.showSocialPostCard === "boolean") patch.showSocialPostCard = p.showSocialPostCard;
   if (Array.isArray(p.outboundAuthorizations)) patch.outboundAuthorizations = p.outboundAuthorizations;
   if (p.providerOptions && typeof p.providerOptions === "object") patch.providerOptions = p.providerOptions;
   // Routing fields are validated against the shared policy lists so a typo
@@ -1275,6 +1277,10 @@ const ENDPOINTS: Record<string, (deps: RouteDeps, payload: unknown) => Promise<u
   "platform/stop": (deps, payload) => handlePlatformStop(deps, payload),
   "platform/reset": (deps, payload) => handlePlatformReset(deps, payload),
   "social-posts/recent": async (deps) => {
+    const enabled = deps.readConfig().showSocialPostCard !== false;
+    if (!enabled) {
+      return { enabled: false, recent: [] };
+    }
     const list = deps.getRecentSocialSearches?.() ?? [];
     const recent = list.map((search) => {
       const posts = search.items
@@ -1315,7 +1321,7 @@ const ENDPOINTS: Record<string, (deps: RouteDeps, payload: unknown) => Promise<u
         raw,
       };
     });
-    return { recent };
+    return { enabled: true, recent };
   },
 };
 

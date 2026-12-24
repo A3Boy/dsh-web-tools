@@ -374,11 +374,62 @@ test("social-posts/recent returns formatted recent social posts", async () => {
   assert.equal(res.statusCode, 200);
   const json = JSON.parse(res.body);
   assert.equal(json.ok, true);
+  assert.equal(json.value.enabled, true);
   assert.equal(json.value.recent.length, 1);
   assert.equal(json.value.recent[0].posts.length, 1, "filters out general web items");
   assert.equal(json.value.recent[0].posts[0].platform.label, "小红书");
   assert.equal(json.value.recent[0].posts[0].author, "momo");
   assert.equal(json.value.recent[0].posts[0].likes, 1200);
+});
+
+test("showSocialPostCard defaults true, persists false, and suppresses social-posts/recent cache (#21)", async () => {
+  const cfg = {
+    enabled: true,
+    showSocialPostCard: true,
+    defaultProvider: "tavily",
+    providerAttemptTimeoutMs: 10000,
+    fallbackOrder: ["exa"],
+    providerBaseUrls: {},
+    providerEnabled: {},
+  };
+  const customDeps = {
+    ...deps,
+    readConfig: () => cfg,
+    writeConfig: async (patch) => { Object.assign(cfg, patch); },
+    getRecentSocialSearches: () => [
+      {
+        query: "小红书 西湖",
+        time: Date.now(),
+        items: [
+          {
+            url: "https://www.xiaohongshu.com/explore/abc123",
+            title: "西湖小院",
+            platform: "xiaohongshu",
+            snippet: "正文摘要",
+          },
+        ],
+      },
+    ],
+  };
+  const { server, getHandler } = mockServer();
+  registerRoutes({ webServer: server }, customDeps);
+  const h = getHandler();
+
+  const get1 = fakeReqRes("POST", `${API_PREFIX}/config/get`, {});
+  await h(get1.req, get1.res);
+  assert.equal(JSON.parse(get1.res.body).value.showSocialPostCard, true);
+
+  const save = fakeReqRes("POST", `${API_PREFIX}/config/save`, { showSocialPostCard: false });
+  await h(save.req, save.res);
+  assert.equal(save.res.statusCode, 200);
+  assert.equal(cfg.showSocialPostCard, false);
+
+  const recentDisabled = fakeReqRes("POST", `${API_PREFIX}/social-posts/recent`, {});
+  await h(recentDisabled.req, recentDisabled.res);
+  const recentJson = JSON.parse(recentDisabled.res.body);
+  assert.equal(recentJson.ok, true);
+  assert.equal(recentJson.value.enabled, false);
+  assert.deepEqual(recentJson.value.recent, [], "disabled card toggle must suppress cached social posts");
 });
 
 test("image-proxy validates domain and returns 400/403 appropriately", async () => {

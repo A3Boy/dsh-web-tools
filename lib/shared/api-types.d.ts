@@ -91,6 +91,8 @@ export interface ConfigView {
     fallbackOrder: string[];
     providers: ProviderView[];
     platformEnabled?: Record<string, boolean>;
+    /** Whether to render the end-of-reply Xiaohongshu / X post recommendation card. */
+    showSocialPostCard?: boolean;
     /**
      * Proxy support state: whether a proxy is configured (env var or Windows
      * system proxy) and whether undici (the proxy engine) is loadable. When a

@@ -43,3 +43,25 @@ export declare function parseSearchResult(text: string, structuredSources?: any[
     posts: PostPreview[];
     raw: string;
 };
+/** Current cached preference (`undefined` until synced from Host). */
+export declare function getSocialPostCardEnabled(): boolean | undefined;
+/** Update the cached display preference and notify all mounted pickers. */
+export declare function setSocialPostCardEnabled(enabled: boolean): void;
+/** Subscribe to display preference changes; returns unsubscribe function. */
+export declare function subscribeSocialPostCardEnabled(listener: () => void): () => void;
+/** Reset cached store state (unit tests only). */
+export declare function resetSocialPostCardEnabledForTest(): void;
+export interface TurnTailRenderDecisionInput {
+    enabled: boolean | undefined;
+    inspectedTurn: boolean;
+    hadWebSearch: boolean;
+    localPostCount: number;
+    apiPostCount: number;
+}
+/**
+ * Decide whether the end-of-turn social post card should render.
+ * - Never renders until the Host confirms `enabled === true`.
+ * - Always renders local posts from the current turn when enabled.
+ * - Suppresses stale API cache on turns that were inspected and ran no web_search.
+ */
+export declare function shouldRenderTurnTailCard(input: TurnTailRenderDecisionInput): boolean;

@@ -26,7 +26,8 @@ export declare function SocialPostPicker(props: any): React.DetailedReactHTMLEle
  * The picker rendered in the Turn tail.
  *
  * Guarantees that interactive platform post cards appear in the main chat body
- * below the model's response, using memory-snapshot Chat nodes first and
- * seamlessly falling back to the plugin's host endpoint.
+ * below the model's response when `showSocialPostCard` is enabled, using
+ * memory-snapshot Chat nodes first and falling back to the Host endpoint only
+ * when this turn was not definitively known to have skipped web_search.
  */
 export declare function TurnTailPicker(props: any): React.FunctionComponentElement<any> | null;

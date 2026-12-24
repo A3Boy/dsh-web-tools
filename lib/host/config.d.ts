@@ -41,6 +41,7 @@ export declare const DEFAULT_SETTINGS: {
     providerBaseUrls: Record<string, string>;
     providerEnabled: Record<string, boolean>;
     platformEnabled: Record<string, boolean>;
+    showSocialPostCard: boolean;
     providerOptions: StoredProviderOptions;
     braveQuotaCache: Record<string, QuotaSnapshot>;
     keenableUsageCache: Record<string, KeenableUsageBucket>;
@@ -62,6 +63,8 @@ export interface WebToolsSettings {
     providerBaseUrls: Record<string, string>;
     providerEnabled: Record<string, boolean>;
     platformEnabled: Record<string, boolean>;
+    /** Whether to render the social post recommendation card at the end of replies (display only). */
+    showSocialPostCard?: boolean;
     providerOptions: StoredProviderOptions;
     /** Brave per-key quota snapshots captured from search response headers. */
     braveQuotaCache: Record<string, QuotaSnapshot>;

@@ -6,6 +6,21 @@
 
 ---
 
+## [0.6.1] - 2026-12-24
+
+### 新增功能
+- **「显示帖子推荐卡片」独立开关（#21）**：
+  - 在宿主配置、`ConfigView`、`/web-tools/api/config` 与 `/web-tools/api/social-posts/recent` 中新增 `showSocialPostCard`（默认 `true`），支持在不影响平台搜索的前提下单独关闭对话末尾的小红书 / X 帖子推荐卡片。
+  - 在 **设置 → 网页搜索 → 平台搜索源** 底部新增「显示帖子推荐卡片」开关，切换后即时同步所有已挂载卡片并持久化至宿主配置，补齐中英文词典。
+
+### 问题修复
+- **修复旧缓存帖子卡片串到后续无关对话轮次（#21）**：
+  - 更新 `TurnTailPicker` / `findSearchForTurn`：当已能定位当前轮次节点且本轮未调用 `web_search` 时，不再回退扫描旧轮次或拉取 `social-posts/recent` 缓存，避免关闭平台开关后继续对话仍弹出旧卡片。
+  - 关闭 `showSocialPostCard` 时，`POST /web-tools/api/social-posts/recent` 直接返回 `{ enabled: false, recent: [] }`，彻底拦截本地与远程配对端的缓存下发。
+  - 对并发挂载卡片的 `social-posts/recent` 请求增加模块级去重，减少重复调用。
+
+---
+
 ## [0.6.0] - 2026-12-15
 
 ### 新增功能

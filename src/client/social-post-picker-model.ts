@@ -192,3 +192,58 @@ export function parseSearchResult(text: string, structuredSources?: any[]): { po
 
   return { posts, raw: body };
 }
+
+// ---------------------------------------------------------------------------
+// Display-only card toggle store (independent of platform search switches)
+// ---------------------------------------------------------------------------
+
+let socialPostCardEnabled: boolean | undefined = undefined;
+const cardEnabledListeners = new Set<() => void>();
+
+/** Current cached preference (`undefined` until synced from Host). */
+export function getSocialPostCardEnabled(): boolean | undefined {
+  return socialPostCardEnabled;
+}
+
+/** Update the cached display preference and notify all mounted pickers. */
+export function setSocialPostCardEnabled(enabled: boolean): void {
+  const next = Boolean(enabled);
+  if (socialPostCardEnabled === next) return;
+  socialPostCardEnabled = next;
+  for (const listener of cardEnabledListeners) listener();
+}
+
+/** Subscribe to display preference changes; returns unsubscribe function. */
+export function subscribeSocialPostCardEnabled(listener: () => void): () => void {
+  cardEnabledListeners.add(listener);
+  return () => {
+    cardEnabledListeners.delete(listener);
+  };
+}
+
+/** Reset cached store state (unit tests only). */
+export function resetSocialPostCardEnabledForTest(): void {
+  socialPostCardEnabled = undefined;
+  cardEnabledListeners.clear();
+}
+
+export interface TurnTailRenderDecisionInput {
+  enabled: boolean | undefined;
+  inspectedTurn: boolean;
+  hadWebSearch: boolean;
+  localPostCount: number;
+  apiPostCount: number;
+}
+
+/**
+ * Decide whether the end-of-turn social post card should render.
+ * - Never renders until the Host confirms `enabled === true`.
+ * - Always renders local posts from the current turn when enabled.
+ * - Suppresses stale API cache on turns that were inspected and ran no web_search.
+ */
+export function shouldRenderTurnTailCard(input: TurnTailRenderDecisionInput): boolean {
+  if (input.enabled !== true) return false;
+  if (input.localPostCount > 0) return true;
+  if (input.inspectedTurn && !input.hadWebSearch) return false;
+  return input.apiPostCount > 0;
+}

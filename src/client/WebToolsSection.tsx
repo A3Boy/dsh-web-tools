@@ -40,6 +40,7 @@ import {
   type PlatformStatusResponse,
 } from "./api.ts";
 import { arePlatformStatusesEqual, getPlatformPollIntervalMs } from "./platform-polling.ts";
+import { setSocialPostCardEnabled } from "./social-post-picker-model.ts";
 import { applyRoutingResult, createReadSequencer, routingFields } from "./routing-state.ts";
 import { CURRENT_VERSION } from "../shared/version.ts";
 import { text, surface, state as stateColor, button as buttonColor } from "./theme.ts";
@@ -557,6 +558,7 @@ export function WebToolsSection(props: SectionProps) {
       // Keep an un-confirmed routing edit on top: the write takes seconds, and
       // a read landing inside that window would otherwise repaint the old order.
       setConfig(pendingOrder.current ? applyRoutingResult(cfg, pendingOrder.current) : cfg);
+      setSocialPostCardEnabled(cfg.showSocialPostCard !== false);
       setError("");
       setForbiddenRemote(false);
     } catch (e) {
@@ -706,6 +708,10 @@ export function WebToolsSection(props: SectionProps) {
   const setEnabled = (enabled: boolean) => save({ enabled }, (prev) => ({ ...prev, enabled }));
   const setWebReadEnabled = (webReadEnabled: boolean) =>
     save({ webReadEnabled }, (prev) => ({ ...prev, webReadEnabled }));
+  const setShowSocialPostCard = (showSocialPostCard: boolean) => {
+    setSocialPostCardEnabled(showSocialPostCard);
+    save({ showSocialPostCard }, (prev) => ({ ...prev, showSocialPostCard }));
+  };
 
   // Dedicated Browser Profile Login
   const loginPlatform = async (platform: "xiaohongshu" | "x") => {
@@ -1178,6 +1184,27 @@ export function WebToolsSection(props: SectionProps) {
                   label={t("xTitle")}
                 />
               </div>
+            }
+          />
+
+          {/* Display-only toggle for end-of-reply social post recommendation card */}
+          <SettingsRow
+            icon={
+              <div style={{ width: 22, height: 22, borderRadius: 6, background: surface.layer2, border: `1px solid ${surface.border}`, color: text.secondary, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width={13} height={13} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="2.5" width="12" height="11" rx="2" />
+                  <path d="M5 6.5h6M5 9.5h4" />
+                </svg>
+              </div>
+            }
+            title={t("showSocialPostCardTitle")}
+            subtitle={t("showSocialPostCardDesc")}
+            trailing={
+              <Switch
+                checked={config.showSocialPostCard !== false}
+                onChange={setShowSocialPostCard}
+                label={t("showSocialPostCardTitle")}
+              />
             }
             isLast
           />

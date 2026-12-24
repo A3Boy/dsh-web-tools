@@ -5,6 +5,11 @@ import {
   platformOf,
   shortCount,
   relativeDate,
+  getSocialPostCardEnabled,
+  setSocialPostCardEnabled,
+  subscribeSocialPostCardEnabled,
+  resetSocialPostCardEnabledForTest,
+  shouldRenderTurnTailCard,
 } from "../src/client/social-post-picker-model.ts";
 
 test("platformOf identifies Xiaohongshu and X hostnames", () => {
@@ -112,4 +117,64 @@ test("parseSearchResult supports structuredSources via block.meta", () => {
   assert.equal(posts[0].likes, 999);
   assert.equal(posts[0].collects, 88);
   assert.equal(posts[0].cover, "https://sns-img-hw.xhscdn.com/structured.png");
+});
+
+test("socialPostCardEnabled store notifies subscribers and deduplicates identical writes", () => {
+  resetSocialPostCardEnabledForTest();
+  assert.equal(getSocialPostCardEnabled(), undefined);
+
+  let notifications = 0;
+  const unsub = subscribeSocialPostCardEnabled(() => { notifications += 1; });
+
+  setSocialPostCardEnabled(true);
+  assert.equal(getSocialPostCardEnabled(), true);
+  assert.equal(notifications, 1);
+
+  setSocialPostCardEnabled(true);
+  assert.equal(notifications, 1, "setting the same value must not trigger redundant notifications");
+
+  setSocialPostCardEnabled(false);
+  assert.equal(getSocialPostCardEnabled(), false);
+  assert.equal(notifications, 2);
+
+  unsub();
+  setSocialPostCardEnabled(true);
+  assert.equal(notifications, 2, "unsubscribed listener must not fire");
+  resetSocialPostCardEnabledForTest();
+});
+
+test("shouldRenderTurnTailCard gates on display toggle and suppresses stale API cache on non-search turns", () => {
+  // Unknown preference waits before rendering (never flashes when disabled)
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: undefined, inspectedTurn: true, hadWebSearch: true, localPostCount: 2, apiPostCount: 2 }),
+    false,
+  );
+  // Explicitly disabled hides both local and cached API posts
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: false, inspectedTurn: true, hadWebSearch: true, localPostCount: 2, apiPostCount: 2 }),
+    false,
+  );
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: false, inspectedTurn: false, hadWebSearch: false, localPostCount: 0, apiPostCount: 3 }),
+    false,
+  );
+  // Enabled renders local posts from the current turn
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: true, inspectedTurn: true, hadWebSearch: true, localPostCount: 1, apiPostCount: 0 }),
+    true,
+  );
+  // Enabled suppresses stale cached API posts when this turn was inspected and ran no web_search
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: true, inspectedTurn: true, hadWebSearch: false, localPostCount: 0, apiPostCount: 3 }),
+    false,
+  );
+  // Enabled allows API fallback when web_search ran or turn could not be inspected
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: true, inspectedTurn: true, hadWebSearch: true, localPostCount: 0, apiPostCount: 2 }),
+    true,
+  );
+  assert.equal(
+    shouldRenderTurnTailCard({ enabled: true, inspectedTurn: false, hadWebSearch: false, localPostCount: 0, apiPostCount: 2 }),
+    true,
+  );
 });
