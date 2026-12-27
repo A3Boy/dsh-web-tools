@@ -818,6 +818,74 @@ a.dswt-settings-row:focus {
   border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent);
 }
 
+/* ==========================================================================
+   Diagnostics 24h Health & Domain Rules
+   ========================================================================== */
+.dswt-stats-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dswt-stat-tile {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dswt-stat-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+.dswt-stat-label {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dswt-health-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dswt-health-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dswt-health-row + .dswt-health-row {
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+.dswt-health-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dswt-health-badge.ok {
+  color: var(--dsw-alias-state-success-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
+}
+.dswt-health-badge.warn {
+  color: var(--dsw-alias-state-warn-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent);
+}
+.dswt-health-badge.err {
+  color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+}
+
 /* Mobile & narrow-pane responsive rules (DSH 0.2.2 / 0.3.0 Web & Mobile UI) */
 @media (max-width: 640px) {
   .dswt-provider-header {

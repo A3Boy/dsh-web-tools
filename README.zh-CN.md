@@ -209,6 +209,7 @@ claude mcp add web-tools -- dsh-web-tools-mcp
 | **[Exa](https://exa.ai)** | 支持 | 支持 | 语义搜索强，适合查技术资料、论文和英文高质量内容 | 跳转官方控制台 |
 | **[Tavily](https://tavily.com)** | 支持 | 支持 | 专为 Agent 设计的搜索与正文提取，支持搜索深度调节 | 官方接口实时同步 |
 | **[Serper](https://serper.dev)** | 支持 | — | Google 搜索结果 + AnswerBox 直接答案卡片，响应快 | 跳转官方控制台 |
+| **[DeepSeek](https://platform.deepseek.com)** | 支持 | 支持 | 官方 `/v1/tools/search` 与 `/v1/tools/fetch` 原生 Markdown 提取与相关性评分 | 跳转官方控制台 |
 | **[Brave](https://brave.com/search/api/)** | 支持 | — | 优先调 LLM Context 接口拿高密度摘要，支持时效与地区过滤 | 响应头自动同步 |
 | **[Firecrawl](https://firecrawl.dev)** | 支持 | 支持 | 擅长网页转干净 Markdown，支持代码/GitHub 与学术分类 | 官方接口实时同步 |
 | **[Keenable](https://keenable.ai)** | 支持 | 支持 | 支持域名和发布日期范围过滤，自带 `/v1/fetch` 正文提取 | 响应头 + 本地账本 |
@@ -229,6 +230,8 @@ claude mcp add web-tools -- dsh-web-tools-mcp
 | :--- | :--- | :--- |
 | `EXA_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY` / `BRAVE_API_KEY` | 对应搜索源的 API Key | — |
 | `FIRECRAWL_API_KEY` / `KEENABLE_API_KEY` / `YOU_API_KEY` / `JINA_API_KEY` / `PARALLEL_API_KEY` | 对应搜索源的 API Key | — |
+| `DEEPSEEK_SEARCH_API_KEY`（或 `DEEPSEEK_API_KEY`） | DeepSeek 官方 Search / Fetch API Key | — |
+| `WEB_TOOLS_EXCLUDE_DOMAINS` / `WEB_TOOLS_PREFER_DOMAINS` | 全局屏蔽 / 优先域名（逗号分隔，显式 `site:` 可覆盖屏蔽） | — |
 | `SEARXNG_URL` | 自建 SearXNG 实例地址（例如 `http://127.0.0.1:8080`） | — |
 | `WEB_TOOLS_DEFAULT_PROVIDER` | 默认首选搜索源名称 | `exa` |
 | `WEB_TOOLS_ROUTING_POLICY` | 起始路由策略：`ordered` / `round-robin` / `random` / `adaptive` / `fastest` / `cheapest` | `adaptive` |

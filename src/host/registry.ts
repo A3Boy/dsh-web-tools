@@ -27,6 +27,11 @@ import type { ProviderError, ProviderErrorCode } from "./providers/types.ts";
 import { isKeylessSelfHosted } from "./providers/types.ts";
 import type { StoredProviderOptions } from "../shared/provider-options.ts";
 import { extractSearchHints } from "./search-hints.ts";
+import {
+  mergeDomainRulesIntoHints,
+  applyDomainRulesToSources,
+  type DomainRules,
+} from "./domain-rules.ts";
 import type { ProviderHealthStore } from "./provider-health.ts";
 import { fetchGenericWebPage, GenericFetchError } from "./generic-fetch.ts";
 import type { CatalogEntry, ProviderSnapshot } from "./custom-provider-registry.ts";
@@ -98,6 +103,8 @@ export interface WebToolsRuntimeConfig {
   providerBaseUrls: Record<string, string>;
   enabledProviders: Record<string, boolean>;
   providerOptions?: StoredProviderOptions;
+  /** Global domain blacklist / prefer rules merged into search hints and results. */
+  domainRules?: DomainRules;
 }
 
 /** Known bot-wall / JS-challenge signatures indicating failed content extraction. */
@@ -309,7 +316,9 @@ export function createSearchProvider(
           sources: Array<{ url: string; title?: string; snippet?: string; summary?: string; publishedAt?: string }>;
           backend: string;
         } | null = null;
-        const searchHints = extractSearchHints(request.query);
+        const rawHints = extractSearchHints(request.query);
+        const explicitIncludes = rawHints.domains?.include;
+        const searchHints = mergeDomainRulesIntoHints(rawHints, cfg.domainRules);
 
         /**
          * Record a FAILED attempt without blaming the provider for a
@@ -411,6 +420,7 @@ export function createSearchProvider(
               stats.record({ provider: providerName, outcome: "success", latencyMs });
               return {
                 ...outcome,
+                sources: applyDomainRulesToSources(outcome.sources, cfg.domainRules, explicitIncludes),
                 truncated: false,
                 attempts,
                 backend: providerName,
@@ -518,8 +528,9 @@ export function createSearchProvider(
           timeoutMs: multiSourceTimeoutMs,
           signal,
         });
+        const explicitIncludes = extractSearchHints(request.query).domains?.include;
         return {
-          sources: multi.sources,
+          sources: applyDomainRulesToSources(multi.sources, cfg.domainRules, explicitIncludes),
           ...(multi.content !== undefined ? { content: multi.content } : {}),
           truncated: false,
           attempts: multi.attempts.map((attempt: LaneAttempt) => ({

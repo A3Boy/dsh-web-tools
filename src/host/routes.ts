@@ -15,8 +15,9 @@ import { poolSummary, type PoolEntry } from "./pool.ts";
 import { buildPool, hintOf } from "./pool.ts";
 import { credRefOf, PROVIDER_LIST } from "./providers/index.ts";
 import type { QuotaSnapshot } from "./quota.ts";
-import type { ConfigView, ProviderView, SearchMode, SearchModeView, SearchRoutingPolicy, RetrievalStrategy, VersionCheckView } from "../shared/api-types.ts";
+import type { ConfigView, DiagnosticsStatsView, ProviderView, SearchMode, SearchModeView, SearchRoutingPolicy, RetrievalStrategy, VersionCheckView } from "../shared/api-types.ts";
 import { isRetrievalStrategy, isSearchRoutingPolicy } from "../shared/api-types.ts";
+import { sanitizeDomainRules } from "./domain-rules.ts";
 import { buildProviderOptionView, sanitizeProviderOptions } from "./provider-options.ts";
 import { createHash } from "node:crypto";
 import { endpointViewOf, isForeignOverride, PROVIDER_ENDPOINTS } from "./endpoints.ts";
@@ -186,6 +187,15 @@ export interface RouteDeps {
     time: number;
     items: import("./sources/types.ts").SourceItem[];
   }>;
+  /** 24h rolling stats summary for the diagnostics dashboard. */
+  statsSummary?: (hours?: number) => DiagnosticsStatsView["summary"];
+  /** Live cooldown & circuit-breaker snapshots for diagnostics. */
+  healthSnapshot?: () => {
+    cooldowns: DiagnosticsStatsView["cooldowns"];
+    breakers: DiagnosticsStatsView["breakers"];
+  };
+  /** Clear one provider's cooldown/breaker, or all when omitted. */
+  resetHealth?: (provider?: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -473,6 +483,7 @@ async function handleConfigGet(deps: RouteDeps): Promise<ConfigView> {
     showSocialPostCard: cfg.showSocialPostCard !== false,
     providers,
     outboundAuthorizations: (cfg.outboundAuthorizations as OutboundAuthorization[]) ?? [],
+    domainRules: sanitizeDomainRules(cfg.domainRules),
   };
 }
 
@@ -496,6 +507,7 @@ async function handleConfigSave(deps: RouteDeps, payload: unknown) {
   }
   if (typeof p.showSocialPostCard === "boolean") patch.showSocialPostCard = p.showSocialPostCard;
   if (Array.isArray(p.outboundAuthorizations)) patch.outboundAuthorizations = p.outboundAuthorizations;
+  if (p.domainRules && typeof p.domainRules === "object") patch.domainRules = sanitizeDomainRules(p.domainRules);
   if (p.providerOptions && typeof p.providerOptions === "object") patch.providerOptions = p.providerOptions;
   // Routing fields are validated against the shared policy lists so a typo
   // can never be persisted into the settings document.
@@ -1276,6 +1288,30 @@ const ENDPOINTS: Record<string, (deps: RouteDeps, payload: unknown) => Promise<u
   "platform/login": (deps, payload) => handlePlatformLogin(deps, payload),
   "platform/stop": (deps, payload) => handlePlatformStop(deps, payload),
   "platform/reset": (deps, payload) => handlePlatformReset(deps, payload),
+  "diagnostics/stats": async (deps): Promise<DiagnosticsStatsView> => {
+    const windowHours = 24;
+    const summary = deps.statsSummary?.(windowHours) ?? {
+      total: 0,
+      success: 0,
+      failed: 0,
+      empty: 0,
+      fallback: 0,
+      byProvider: {},
+    };
+    const health = deps.healthSnapshot?.() ?? { cooldowns: {}, breakers: {} };
+    return {
+      windowHours,
+      summary,
+      cooldowns: health.cooldowns,
+      breakers: health.breakers,
+    };
+  },
+  "health/reset": async (deps, payload) => {
+    const raw = (payload as { provider?: unknown } | undefined)?.provider;
+    const provider = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+    deps.resetHealth?.(provider);
+    return { reset: true, ...(provider ? { provider } : {}) };
+  },
   "social-posts/recent": async (deps) => {
     const enabled = deps.readConfig().showSocialPostCard !== false;
     if (!enabled) {

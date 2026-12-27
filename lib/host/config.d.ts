@@ -12,7 +12,7 @@ import type { WebToolsContext } from "./context-types.ts";
 import type { QuotaSnapshot } from "./quota.ts";
 import type { KeenableUsageBucket } from "./providers/keenable-usage.ts";
 import type { StoredProviderOptions } from "../shared/provider-options.ts";
-import type { SearchRoutingPolicy, RetrievalStrategy } from "../shared/api-types.ts";
+import type { SearchRoutingPolicy, RetrievalStrategy, DomainRules } from "../shared/api-types.ts";
 import type { CustomProviderConfig } from "../shared/custom-provider-types.ts";
 import type { OutboundAuthorization } from "./provider-transport.ts";
 /** Persistent search routing policy id (shared with the client card). */
@@ -51,6 +51,7 @@ export declare const DEFAULT_SETTINGS: {
     customProviders: CustomProviderConfig[];
     /** Operator-granted outbound destinations for internal gateways / private IPs. */
     outboundAuthorizations: OutboundAuthorization[];
+    domainRules: DomainRules;
 };
 /** Resolved settings shape (explicit interface — portable in emitted d.ts). */
 export interface WebToolsSettings {
@@ -80,6 +81,8 @@ export interface WebToolsSettings {
     customProviders: CustomProviderConfig[];
     /** Operator-granted outbound destinations for internal gateways / private IPs. */
     outboundAuthorizations?: OutboundAuthorization[];
+    /** Global domain blacklist / prefer rules merged into search hints and results. */
+    domainRules?: DomainRules;
 }
 /** The schema object for settings registration (official z<T> annotation). */
 export declare const Config: z<WebToolsSettings>;

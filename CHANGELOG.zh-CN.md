@@ -6,6 +6,26 @@
 
 ---
 
+## [0.7.0] - 2026-12-27
+
+### 新增功能
+- **DeepSeek 官方内置 Search + Fetch Provider（`deepseek`）**：
+  - 新增内置 `deepseek` 适配器（`POST https://api.deepseek.com/v1/tools/search` 与 `POST https://api.deepseek.com/v1/tools/fetch`），支持 `site:` / `-site:` 操作符拼接、128 字符查询截断、多 Key 池、成本层级 `1` 与 Markdown 正文提取（`# title` + `content`）。
+  - 完整接入 endpoints、路由策略、品牌图标（`#4D6BFE`）、仪表盘元数据、中英文词典及 MCP 服务（支持 `DEEPSEEK_SEARCH_API_KEY`、`DEEPSEEK_API_KEY`、`WEB_TOOLS_DEEPSEEK`、`WEB_TOOLS_DEEPSEEK_KEY` 并加入默认 `fallbackOrder`），同时保留原有 `deepseek-search` 自定义预设以兼容旧配置。
+- **全局域名黑白名单与 24 小时健康度/延迟面板**：
+  - 新增 `domain-rules.ts`：支持域名标准化去重、黑名单（`exclude`）优先于优先名单（`prefer`）、单次查询显式 `site:` 覆盖全局黑名单、结果过滤与稳定置顶。
+  - 接入宿主配置、执行器与 MCP（`WEB_TOOLS_EXCLUDE_DOMAINS`、`WEB_TOOLS_PREFER_DOMAINS`），并在本机 loopback config plane 新增 `diagnostics/stats` 与 `health/reset` 接口。
+  - 在 **设置 → 网页搜索 → 连接测试与超时设置** 下新增「全局域名黑白名单」与「24 小时运行健康与延迟」面板（含指标卡片、Provider 健康度明细表与熔断/冷却重置按钮）。
+- **`web_read` 批量读取与智能预处理**：
+  - 新增可选 `urls` 参数，支持最多 5 个 URL 并发批量聚焦读取与字符预算自动分配（总预算默认 `8000`，单页下限 `600`），同步覆盖 DSH 工具与 MCP 服务。
+  - 新增 GitHub `blob` → `raw` URL 智能改写与保留围栏代码块原样的文档样板噪声清理。
+
+### 问题修复
+- **DeepSeek 搜索条数边界校验**：
+  - 修复 `buildDeepSeekSearchBody` 将 `limit = 0` 误当作 `5` 而非 clamp 到 `1` 的问题（改为 `Number.isFinite(limit)` 判断）。
+
+---
+
 ## [0.6.1] - 2026-12-24
 
 ### 新增功能

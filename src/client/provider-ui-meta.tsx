@@ -16,6 +16,7 @@ export const PROVIDER_DASHBOARD: Record<string, { labelKey: string; url: string 
   you: { labelKey: "dashYou", url: "https://you.com/platform" },
   keenable: { labelKey: "dashKeenable", url: "https://keenable.ai" },
   serper: { labelKey: "dashSerper", url: "https://serper.dev/dashboard" },
+  deepseek: { labelKey: "dashDeepSeek", url: "https://platform.deepseek.com/api_keys" },
 };
 
 /** Lookup a provider's dashboard entry; undefined for providers without one. */
@@ -34,6 +35,7 @@ export const PROVIDER_CAPABILITY_KEY: Record<string, string> = {
   jina: "capability.jina",
   keenable: "capability.keenable",
   serper: "capability.serper",
+  deepseek: "capability.deepseek",
   searxng: "capability.searxng",
 };
 

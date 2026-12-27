@@ -16,7 +16,9 @@ const dshToolsMod = (await import("@deepseek-ai/dsh-tools").catch(() => null)) a
   | null;
 const defineTool = dshToolsMod?.defineTool;
 import { UnknownSectionError, PageChangedError, readPage, type ReadPageResult } from "./pipeline.ts";
-import { renderWebRead } from "./render.ts";
+import { renderWebRead, renderWebReadBatch } from "./render.ts";
+import { cleanDocumentMarkdown } from "./preprocess.ts";
+import { fetchWithSmartRewrite, readPagesBatch, type BatchPageEntry } from "./batch.ts";
 import type { FetchPage, FetchedPage } from "../fetch-page.ts";
 import type { WebToolsContext } from "../context-types.ts";
 
@@ -107,6 +109,7 @@ export const webReadOutputSchema = {
 
 export interface WebReadArgs {
   url: string;
+  urls?: string[];
   focus?: string;
   maxChars?: number;
   section?: string;
@@ -118,6 +121,7 @@ export interface WebReadExecutionResult extends ReadPageResult {
   finalUrl?: string;
   fetchTruncated: boolean;
   backend?: string;
+  batchPages?: BatchPageEntry[];
 }
 
 /**
@@ -148,9 +152,14 @@ export function registerWebRead(ctx: WebToolsContext | Context, fetchPage: Fetch
       "Pass `section` (an id from a previous outline) to read one section in full.",
     parameters: {
       url: { type: "string", required: true, description: "Page URL (http/https)." },
+      urls: {
+        type: "array",
+        items: { type: "string" },
+        description: "Optional additional URLs (up to 4 more) to read and compare concurrently alongside `url`.",
+      },
       focus: { type: "string", description: "What you want to know; used to pick passages. Omit to read from the start." },
-      maxChars: { type: "number", description: "Output budget in characters (500–20000, default 6000)." },
-      section: { type: "string", description: 'Section id from a previous outline, e.g. "s3".' },
+      maxChars: { type: "number", description: "Output budget in characters (500–20000, default 6000; 8000 for batch)." },
+      section: { type: "string", description: 'Section id from a previous outline, e.g. "s3" (single URL only).' },
       contentId: { type: "string", description: "Optional content identifier from a previous call to ensure section continuity." },
     },
     output: {
@@ -158,14 +167,19 @@ export function registerWebRead(ctx: WebToolsContext | Context, fetchPage: Fetch
       render: (args, value) => [
         {
           type: "text",
-          text: renderWebRead({
-            url: args.url,
-            finalUrl: value.finalUrl,
-            focus: args.focus,
-            result: value as unknown as ReadPageResult,
-            fetchTruncated: value.fetchTruncated,
-            backend: value.backend,
-          }),
+          text: Array.isArray((value as WebReadExecutionResult).batchPages) && (value as WebReadExecutionResult).batchPages!.length > 0
+            ? renderWebReadBatch({
+                focus: args.focus,
+                pages: (value as WebReadExecutionResult).batchPages!,
+              })
+            : renderWebRead({
+                url: args.url,
+                finalUrl: value.finalUrl,
+                focus: args.focus,
+                result: value as unknown as ReadPageResult,
+                fetchTruncated: value.fetchTruncated,
+                backend: value.backend,
+              }),
         },
       ],
     },
@@ -174,9 +188,44 @@ export function registerWebRead(ctx: WebToolsContext | Context, fetchPage: Fetch
         throw new WebReadError("web_read: url must start with http:// or https://", "WEB_READ_INVALID_URL");
       }
 
+      const extraUrls = Array.isArray(args.urls)
+        ? args.urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+        : [];
+      if (extraUrls.length > 0) {
+        if (args.section) {
+          throw new WebReadError("web_read: section cannot be combined with batch urls", "WEB_READ_INVALID_URL");
+        }
+        let batch;
+        try {
+          batch = await readPagesBatch([args.url, ...extraUrls], fetchPage, exec.signal, {
+            focus: args.focus,
+            maxChars: args.maxChars,
+          });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          throw new WebReadError(message, "WEB_READ_INVALID_URL", { cause: err });
+        }
+        const firstOk = batch.pages.find((p): p is Extract<BatchPageEntry, { ok: true }> => p.ok);
+        if (!firstOk) {
+          const firstErr = batch.pages.find((p): p is Extract<BatchPageEntry, { ok: false }> => !p.ok);
+          throw new WebReadError(
+            `web_read: fetch failed: ${firstErr?.error ?? "all URLs failed"}`,
+            "WEB_READ_FETCH_FAILED",
+          );
+        }
+        return {
+          ...firstOk.result,
+          url: args.url,
+          finalUrl: firstOk.finalUrl,
+          fetchTruncated: firstOk.fetchTruncated,
+          backend: firstOk.backend,
+          batchPages: batch.pages,
+        };
+      }
+
       let page: FetchedPage;
       try {
-        page = await fetchPage(args.url, exec.signal);
+        page = await fetchWithSmartRewrite(args.url, fetchPage, exec.signal);
       } catch (err: unknown) {
         if (err instanceof WebReadError) throw err;
         if (err instanceof Error && (err.name === "AbortError" || exec.signal.aborted)) {
@@ -187,7 +236,8 @@ export function registerWebRead(ctx: WebToolsContext | Context, fetchPage: Fetch
       }
 
       try {
-        const result = readPage(page.content, {
+        const cleaned = cleanDocumentMarkdown(page.content);
+        const result = readPage(cleaned || page.content, {
           focus: args.focus,
           maxChars: args.maxChars,
           section: args.section,

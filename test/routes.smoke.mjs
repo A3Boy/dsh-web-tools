@@ -505,3 +505,59 @@ test("cross-site request with cookie is rejected (403) even on session plane", a
   );
   assert.equal(status, 403);
 });
+
+test("domainRules, diagnostics/stats, and health/reset routes work on config plane", async () => {
+  const cfg = {
+    enabled: true,
+    defaultProvider: "exa",
+    providerAttemptTimeoutMs: 10000,
+    fallbackOrder: ["tavily"],
+    providerBaseUrls: {},
+    providerEnabled: {},
+    domainRules: { exclude: [], prefer: [] },
+  };
+  let resetTarget = "UNSET";
+  const customDeps = {
+    ...deps,
+    readConfig: () => cfg,
+    writeConfig: async (patch) => { Object.assign(cfg, patch); },
+    statsSummary: () => ({
+      total: 12,
+      success: 10,
+      failed: 2,
+      empty: 0,
+      fallback: 1,
+      byProvider: { exa: { success: 10, failed: 2, empty: 0, avgLatencyMs: 420 } },
+    }),
+    healthSnapshot: () => ({
+      cooldowns: {},
+      breakers: { tavily: { state: "open", consecutiveFailures: 3, trips: 1, openUntil: Date.now() + 30000 } },
+    }),
+    resetHealth: (provider) => { resetTarget = provider ?? "ALL"; },
+  };
+  const { server, getHandler } = mockServer();
+  registerRoutes({ webServer: server }, customDeps);
+  const h = getHandler();
+
+  const save = fakeReqRes("POST", `${API_PREFIX}/config/save`, {
+    domainRules: { exclude: ["https://www.SPAM.example.com/x"], prefer: ["github.com", "spam.example.com"] },
+  });
+  await h(save.req, save.res);
+  assert.equal(save.res.statusCode, 200);
+  assert.deepEqual(cfg.domainRules, { exclude: ["spam.example.com"], prefer: ["github.com"] });
+
+  const statsReq = fakeReqRes("POST", `${API_PREFIX}/diagnostics/stats`, {});
+  await h(statsReq.req, statsReq.res);
+  const statsJson = JSON.parse(statsReq.res.body);
+  assert.equal(statsJson.ok, true);
+  assert.equal(statsJson.value.windowHours, 24);
+  assert.equal(statsJson.value.summary.total, 12);
+  assert.equal(statsJson.value.breakers.tavily.state, "open");
+
+  const rOne = fakeReqRes("POST", `${API_PREFIX}/health/reset`, { provider: "tavily" });
+  await h(rOne.req, rOne.res);
+  assert.equal(resetTarget, "tavily");
+  const rAll = fakeReqRes("POST", `${API_PREFIX}/health/reset`, {});
+  await h(rAll.req, rAll.res);
+  assert.equal(resetTarget, "ALL");
+});

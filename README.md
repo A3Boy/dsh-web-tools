@@ -208,6 +208,7 @@ For arbitrary REST JSON endpoints, switch to **Custom JSON API** to configure he
 | **[Exa](https://exa.ai)** | Yes | Yes | Strong semantic search for technical docs, papers, and code | Provider console |
 | **[Tavily](https://tavily.com)** | Yes | Yes | Agent-focused search & page extraction with depth controls | Live API sync |
 | **[Serper](https://serper.dev)** | Yes | — | Fast Google results + `answerBox` direct answers | Provider console |
+| **[DeepSeek](https://platform.deepseek.com)** | Yes | Yes | Official `/v1/tools/search` & `/v1/tools/fetch` Markdown extraction with rerank scores | Provider console |
 | **[Brave](https://brave.com/search/api/)** | Yes | — | Uses LLM Context summaries first; freshness & region filters | Response headers |
 | **[Firecrawl](https://firecrawl.dev)** | Yes | Yes | Clean Markdown scraping; GitHub & research category filters | Live API sync |
 | **[Keenable](https://keenable.ai)** | Yes | Yes | Domain & date-range scoping plus native `/v1/fetch` extraction | Headers + local ledger |
@@ -228,6 +229,8 @@ Pass multiple keys for any provider as a comma-separated string (`key1,key2`) to
 | :--- | :--- | :--- |
 | `EXA_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY` / `BRAVE_API_KEY` | Provider API key(s) | — |
 | `FIRECRAWL_API_KEY` / `KEENABLE_API_KEY` / `YOU_API_KEY` / `JINA_API_KEY` / `PARALLEL_API_KEY` | Provider API key(s) | — |
+| `DEEPSEEK_SEARCH_API_KEY` (or `DEEPSEEK_API_KEY`) | Official DeepSeek Search / Fetch API key(s) | — |
+| `WEB_TOOLS_EXCLUDE_DOMAINS` / `WEB_TOOLS_PREFER_DOMAINS` | Global exclude / preferred domains (comma-separated; explicit `site:` overrides exclude) | — |
 | `SEARXNG_URL` | Base URL of your self-hosted SearXNG instance | — |
 | `WEB_TOOLS_DEFAULT_PROVIDER` | Initial preferred search provider | `exa` |
 | `WEB_TOOLS_ROUTING_POLICY` | `ordered` / `round-robin` / `random` / `adaptive` / `fastest` / `cheapest` | `adaptive` |

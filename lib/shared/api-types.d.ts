@@ -110,6 +110,40 @@ export interface ConfigView {
     retrievalStrategy?: RetrievalStrategy;
     /** Operator-granted outbound destinations for internal gateways / private IPs. */
     outboundAuthorizations?: OutboundAuthorization[];
+    /** Global domain blacklist / prefer rules merged into searches and results. */
+    domainRules?: DomainRules;
+}
+/** Global domain rules for search queries and result post-processing. */
+export interface DomainRules {
+    exclude: string[];
+    prefer: string[];
+}
+/** 24h rolling search statistics + live cooldown/circuit-breaker snapshot. */
+export interface DiagnosticsStatsView {
+    windowHours: number;
+    summary: {
+        total: number;
+        success: number;
+        failed: number;
+        empty: number;
+        fallback: number;
+        byProvider: Record<string, {
+            success: number;
+            failed: number;
+            empty: number;
+            avgLatencyMs: number;
+        }>;
+    };
+    cooldowns: Record<string, {
+        retryAfterUntil: number;
+        lastFailureCode?: string;
+    }>;
+    breakers: Record<string, {
+        state: string;
+        consecutiveFailures: number;
+        trips: number;
+        openUntil?: number;
+    }>;
 }
 /** One quota snapshot for the card (display only). */
 export interface QuotaView {

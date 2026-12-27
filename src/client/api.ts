@@ -52,6 +52,7 @@ export async function call<T>(method: string, payload?: unknown): Promise<T> {
 import type {
   ConfigView,
   CredentialsView,
+  DiagnosticsStatsView,
   QuotaDescribeView,
   SearchMode,
   SearchModeView,
@@ -73,6 +74,8 @@ import type {
 export type {
   ConfigView,
   CredentialsView,
+  DiagnosticsStatsView,
+  DomainRules,
   ProviderView,
   QuotaDescribeView,
   QuotaView,
@@ -154,4 +157,6 @@ export const api = {
       "sources/endpoint-set",
       { provider, baseUrl, confirmForeign },
     ),
+  diagnosticsStats: () => call<DiagnosticsStatsView>("diagnostics/stats"),
+  healthReset: (provider?: string) => call<{ reset: true; provider?: string }>("health/reset", provider ? { provider } : {}),
 };

@@ -225,6 +225,7 @@ export function apply(ctx: WebToolsContext, config?: unknown) {
       providerBaseUrls: cfg.providerBaseUrls,
       enabledProviders: cfg.providerEnabled,
       providerOptions: cfg.providerOptions,
+      domainRules: cfg.domainRules,
     };
   };
   const resolveKeys = async (providerName: string) => {
@@ -1034,6 +1035,15 @@ export function apply(ctx: WebToolsContext, config?: unknown) {
         revokeSourceCredentials: (sourceId) => revokeSourceCredentials(sourceId),
         forgetSource: (sourceId) => forgetSource(sourceId),
         getRecentSocialSearches: () => recentSocialSearches,
+        statsSummary: (hours) => stats.summary(hours),
+        healthSnapshot: () => ({
+          cooldowns: healthStore.snapshot(),
+          breakers: healthStore.breakerSnapshot(),
+        }),
+        resetHealth: (provider) => {
+          if (provider) healthStore.deleteCooldown(provider);
+          else healthStore.clear();
+        },
       }),
     "dsh-web-tools: /web-tools/api routes",
   );

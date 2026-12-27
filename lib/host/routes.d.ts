@@ -13,7 +13,7 @@
 import type { WebToolsContext, WebToolsHttpRequest } from "./context-types.ts";
 import { type PoolEntry } from "./pool.ts";
 import type { QuotaSnapshot } from "./quota.ts";
-import type { SearchMode, SearchModeView, VersionCheckView } from "../shared/api-types.ts";
+import type { DiagnosticsStatsView, SearchMode, SearchModeView, VersionCheckView } from "../shared/api-types.ts";
 import { type CustomCredentialRefs, type CustomSourceTestView } from "../shared/custom-provider-types.ts";
 import { type LookupAllFn } from "./provider-transport.ts";
 import type { SpecializedSourceRegistry } from "./sources/registry.ts";
@@ -84,6 +84,15 @@ export interface RouteDeps {
         time: number;
         items: import("./sources/types.ts").SourceItem[];
     }>;
+    /** 24h rolling stats summary for the diagnostics dashboard. */
+    statsSummary?: (hours?: number) => DiagnosticsStatsView["summary"];
+    /** Live cooldown & circuit-breaker snapshots for diagnostics. */
+    healthSnapshot?: () => {
+        cooldowns: DiagnosticsStatsView["cooldowns"];
+        breakers: DiagnosticsStatsView["breakers"];
+    };
+    /** Clear one provider's cooldown/breaker, or all when omitted. */
+    resetHealth?: (provider?: string) => void;
 }
 /**
  * The real connection peer address.

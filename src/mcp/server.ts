@@ -32,6 +32,7 @@ import { XSource } from "../host/sources/x.ts";
 import { createNativeBrowserRuntime } from "../host/browser/index.ts";
 import type { NativeBrowserRuntime, BrowserPlatform } from "../host/browser/types.ts";
 import { extractSearchHints, normalizeSearchSort } from "../host/search-hints.ts";
+import { sanitizeDomainRules } from "../host/domain-rules.ts";
 import { isRetrievalStrategy, type RetrievalStrategy } from "../shared/api-types.ts";
 import {
   executeRoutedFetchWithRecovery,
@@ -41,7 +42,15 @@ import {
   extractNoteIdFromUrl,
   getCachedNoteItem,
 } from "../host/sources/xiaohongshu.ts";
-import { readPage, renderWebRead, UnknownSectionError } from "../host/read/index.ts";
+import {
+  readPage,
+  renderWebRead,
+  renderWebReadBatch,
+  cleanDocumentMarkdown,
+  fetchWithSmartRewrite,
+  readPagesBatch,
+  UnknownSectionError,
+} from "../host/read/index.ts";
 import { createFetchPage } from "../host/fetch-page.ts";
 
 /**
@@ -73,6 +82,7 @@ const ENV_KEY_MAPPINGS: Record<string, string[]> = {
   tavily: ["TAVILY_API_KEY", "WEB_TOOLS_TAVILY", "WEB_TOOLS_TAVILY_KEY"],
   brave: ["BRAVE_API_KEY", "WEB_TOOLS_BRAVE", "WEB_TOOLS_BRAVE_KEY"],
   serper: ["SERPER_API_KEY", "WEB_TOOLS_SERPER", "WEB_TOOLS_SERPER_KEY"],
+  deepseek: ["DEEPSEEK_SEARCH_API_KEY", "DEEPSEEK_API_KEY", "WEB_TOOLS_DEEPSEEK", "WEB_TOOLS_DEEPSEEK_KEY"],
   firecrawl: ["FIRECRAWL_API_KEY", "WEB_TOOLS_FIRECRAWL", "WEB_TOOLS_FIRECRAWL_KEY"],
   keenable: ["KEENABLE_API_KEY", "WEB_TOOLS_KEENABLE", "WEB_TOOLS_KEENABLE_KEY"],
   you: ["YOU_API_KEY", "WEB_TOOLS_YOU", "WEB_TOOLS_YOU_KEY"],
@@ -116,17 +126,22 @@ export class McpServer {
     ) as RetrievalStrategy;
     const timeoutMs = options.timeoutMs ?? (env.WEB_TOOLS_TIMEOUT_MS ? parseInt(env.WEB_TOOLS_TIMEOUT_MS, 10) : 10000);
 
+    const domainRules = sanitizeDomainRules({
+      exclude: env.WEB_TOOLS_EXCLUDE_DOMAINS,
+      prefer: env.WEB_TOOLS_PREFER_DOMAINS,
+    });
     const resolveConfig = () => ({
       enabled: true,
       defaultProvider,
       searchRoutingPolicy: routingPolicy,
       retrievalStrategy,
       providerAttemptTimeoutMs: timeoutMs,
-      fallbackOrder: ["exa", "tavily", "brave", "serper", "firecrawl", "keenable", "you", "jina", "parallel", "searxng"],
+      fallbackOrder: ["exa", "tavily", "brave", "serper", "deepseek", "firecrawl", "keenable", "you", "jina", "parallel", "searxng"],
       providerBaseUrls: {
         searxng: env.SEARXNG_URL ?? env.WEB_TOOLS_SEARXNG_URL ?? "",
       },
       enabledProviders: {},
+      domainRules,
     });
 
     const resolveKeys = async (providerName: string): Promise<string> => {
@@ -433,17 +448,22 @@ export class McpServer {
                     type: "string",
                     description: "The HTTP or HTTPS URL of the webpage to read.",
                   },
+                  urls: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Optional additional URLs (up to 4 more) to read and compare concurrently alongside `url`.",
+                  },
                   focus: {
                     type: "string",
                     description: "What you want to know or answer; used to rank passages. Omit to read from page start.",
                   },
                   maxChars: {
                     type: "number",
-                    description: "Output character budget (500–20000, default: 6000).",
+                    description: "Output character budget (500–20000, default: 6000; 8000 for batch).",
                   },
                   section: {
                     type: "string",
-                    description: 'Section id from a previous outline, e.g. "s3".',
+                    description: 'Section id from a previous outline, e.g. "s3" (single URL only).',
                   },
                   contentId: {
                     type: "string",
@@ -567,10 +587,33 @@ export class McpServer {
           const maxChars = typeof args.maxChars === "number" ? args.maxChars : undefined;
           const section = typeof args.section === "string" ? args.section : undefined;
           const contentId = typeof args.contentId === "string" ? args.contentId : undefined;
+          const extraUrls = Array.isArray(args.urls)
+            ? args.urls.filter((u: unknown): u is string => typeof u === "string" && u.trim().length > 0)
+            : [];
 
           try {
-            const res = await this.withDeadline((signal) => createFetchPage(this.fetchProvider)(url, signal));
-            const result = readPage(res.content, { focus, maxChars, section, contentId });
+            const fetchPage = createFetchPage(this.fetchProvider);
+            if (extraUrls.length > 0) {
+              if (section) {
+                this.sendResponse(id, {
+                  isError: true,
+                  content: [{ type: "text", text: "Error: section cannot be combined with batch urls." }],
+                });
+                return;
+              }
+              const batch = await this.withDeadline((signal) =>
+                readPagesBatch([url, ...extraUrls], fetchPage, signal, { focus, maxChars }),
+              );
+              const rendered = renderWebReadBatch({ focus, pages: batch.pages });
+              this.sendResponse(id, {
+                content: [{ type: "text", text: rendered }],
+              });
+              break;
+            }
+
+            const res = await this.withDeadline((signal) => fetchWithSmartRewrite(url, fetchPage, signal));
+            const cleaned = cleanDocumentMarkdown(res.content);
+            const result = readPage(cleaned || res.content, { focus, maxChars, section, contentId });
 
             const rendered = renderWebRead({
               url,

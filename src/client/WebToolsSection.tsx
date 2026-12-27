@@ -30,6 +30,7 @@ import {
   api,
   WebToolsApiError,
   type ConfigView,
+  type DiagnosticsStatsView,
   type QuotaView,
   type TestProviderView,
   type TestSearchView,
@@ -311,6 +312,193 @@ function ProviderRow(props: {
 
 function accentText(): string {
   return "var(--dsw-alias-brand-primary)";
+}
+
+/** Domain rules editor: global blacklist + preferred domains. */
+function DomainRulesBlock(props: {
+  t: TFunc;
+  config: ConfigView;
+  onSave: (domainRules: { exclude: string[]; prefer: string[] }) => void;
+}) {
+  const { t, config, onSave } = props;
+  const [excludeText, setExcludeText] = useState((config.domainRules?.exclude ?? []).join(", "));
+  const [preferText, setPreferText] = useState((config.domainRules?.prefer ?? []).join(", "));
+  const [savedFlag, setSavedFlag] = useState(false);
+
+  useEffect(() => {
+    setExcludeText((config.domainRules?.exclude ?? []).join(", "));
+    setPreferText((config.domainRules?.prefer ?? []).join(", "));
+  }, [config.domainRules?.exclude?.join(","), config.domainRules?.prefer?.join(",")]);
+
+  const parseInput = (raw: string) =>
+    raw
+      .split(/[\s,;，；]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  const handleSave = () => {
+    onSave({
+      exclude: parseInput(excludeText),
+      prefer: parseInput(preferText),
+    });
+    setSavedFlag(true);
+    setTimeout(() => setSavedFlag(false), 1800);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <span style={{ fontSize: 13, fontWeight: 500, color: text.primary }}>{t("domainRulesTitle")}</span>
+        <span style={{ fontSize: 12, color: text.tertiary }}>{t("domainRulesHint")}</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <div>
+          <label className="dswt-field-label">{t("domainRulesExcludeLabel")}</label>
+          <input
+            className="dswt-field-input"
+            value={excludeText}
+            onChange={(e) => setExcludeText(e.target.value)}
+            placeholder={t("domainRulesExcludePlaceholder")}
+          />
+        </div>
+        <div>
+          <label className="dswt-field-label">{t("domainRulesPreferLabel")}</label>
+          <input
+            className="dswt-field-input"
+            value={preferText}
+            onChange={(e) => setPreferText(e.target.value)}
+            placeholder={t("domainRulesPreferPlaceholder")}
+          />
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <Button size="sm" variant="outline" onClick={handleSave}>
+          {t("save")}
+        </Button>
+        {savedFlag && (
+          <span style={{ fontSize: 12, color: stateColor.success }}>{t("domainRulesSaved")}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 24h rolling provider health & latency dashboard with breaker reset actions. */
+function HealthDashboardBlock(props: { t: TFunc; config: ConfigView }) {
+  const { t, config } = props;
+  const [data, setData] = useState<DiagnosticsStatsView | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const labelOf = (name: string) => config.providers.find((p) => p.name === name)?.label ?? name;
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const next = await api.diagnosticsStats();
+      setData(next);
+    } catch {
+      // Non-blocking diagnostics view
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const handleReset = async (provider?: string) => {
+    try {
+      await api.healthReset(provider);
+      await refresh();
+    } catch {
+      // Non-blocking
+    }
+  };
+
+  const summary = data?.summary;
+  const totalAttempts = (summary?.success ?? 0) + (summary?.failed ?? 0);
+  const successRate = totalAttempts > 0 ? `${Math.round(((summary?.success ?? 0) / totalAttempts) * 100)}%` : "—";
+  const allNames = Array.from(
+    new Set([
+      ...Object.keys(summary?.byProvider ?? {}),
+      ...Object.keys(data?.cooldowns ?? {}),
+      ...Object.keys(data?.breakers ?? {}),
+    ]),
+  ).sort();
+  const hasActiveIssues =
+    Object.keys(data?.cooldowns ?? {}).length > 0 ||
+    Object.values(data?.breakers ?? {}).some((b) => b.state !== "closed");
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 13, fontWeight: 500, color: text.primary }}>{t("healthDashboardTitle")}</span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {hasActiveIssues && (
+            <Button size="sm" variant="outline" onClick={() => void handleReset()}>
+              {t("healthResetAll")}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => void refresh()} disabled={loading}>
+            {t("healthRefresh")}
+          </Button>
+        </div>
+      </div>
+
+      <div className="dswt-stats-summary-grid">
+        <div className="dswt-stat-tile">
+          <span className="dswt-stat-value">{summary?.total ?? 0}</span>
+          <span className="dswt-stat-label">{t("healthTotalCalls")}</span>
+        </div>
+        <div className="dswt-stat-tile">
+          <span className="dswt-stat-value">{successRate}</span>
+          <span className="dswt-stat-label">{t("healthSuccessRate")}</span>
+        </div>
+        <div className="dswt-stat-tile">
+          <span className="dswt-stat-value">{summary?.fallback ?? 0}</span>
+          <span className="dswt-stat-label">{t("healthFallbacks")}</span>
+        </div>
+      </div>
+
+      {allNames.length === 0 ? (
+        <div style={{ fontSize: 12, color: text.tertiary }}>{t("healthEmpty")}</div>
+      ) : (
+        <div className="dswt-health-table">
+          {allNames.map((name) => {
+            const agg = summary?.byProvider[name];
+            const cooldown = data?.cooldowns[name];
+            const breaker = data?.breakers[name];
+            const isOpen = breaker?.state === "open";
+            const isHalfOpen = breaker?.state === "half-open";
+            const isCooling = Boolean(cooldown);
+            const badgeClass = isOpen ? "err" : isHalfOpen || isCooling ? "warn" : "ok";
+            const badgeLabel = isOpen
+              ? t("healthBreakerOpen")
+              : isHalfOpen
+                ? t("healthHalfOpen")
+                : isCooling
+                  ? t("healthCooldown")
+                  : t("healthOk");
+            return (
+              <div key={name} className="dswt-health-row">
+                <span style={{ fontWeight: 500, color: text.primary, minWidth: 88 }}>{labelOf(name)}</span>
+                <span className={`dswt-health-badge ${badgeClass}`}>{badgeLabel}</span>
+                <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums" }}>
+                  {agg ? `${t("healthCounts", { ok: agg.success, fail: agg.failed })} · ${agg.avgLatencyMs}${t("healthLatencyUnit")}` : "—"}
+                </span>
+                {(isOpen || isHalfOpen || isCooling) && (
+                  <Button size="sm" variant="ghost" onClick={() => void handleReset(name)}>
+                    {t("healthResetOne")}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Test Search block: one input + real run + human-readable timeline. */
@@ -1382,6 +1570,22 @@ export function WebToolsSection(props: SectionProps) {
             <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${surface.border}` }}>
               <span style={{ fontSize: 13, fontWeight: 500, color: text.primary }}>{t("testSearchTitle")}</span>
               <TestSearchBlock t={t} config={config} onError={(msg) => setError(msg)} />
+            </div>
+
+            {/* Global domain blacklist / prefer rules */}
+            <div style={{ paddingTop: 10, borderTop: `1px solid ${surface.border}` }}>
+              <DomainRulesBlock
+                t={t}
+                config={config}
+                onSave={(domainRules) =>
+                  save({ domainRules }, (prev) => ({ ...prev, domainRules }))
+                }
+              />
+            </div>
+
+            {/* 24h rolling provider health & latency dashboard */}
+            <div style={{ paddingTop: 10, borderTop: `1px solid ${surface.border}` }}>
+              <HealthDashboardBlock t={t} config={config} />
             </div>
 
             {/* Bundle identity. The web shell serves client bundles as

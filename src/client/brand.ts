@@ -54,6 +54,8 @@ const LOGOS: Record<string, string> = {
 
   jina: `<svg fill="#000000" fill-rule="evenodd" height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><title>Jina</title><path d="M6.608 21.416a4.608 4.608 0 100-9.217 4.608 4.608 0 000 9.217zM20.894 2.015c.614 0 1.106.492 1.106 1.106v9.002c0 5.13-4.148 9.309-9.217 9.37v-9.355l-.03-9.032c0-.614.491-1.106 1.106-1.106h7.158l-.123.015z"></path></svg>`,
 
+  deepseek: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em"><title>DeepSeek</title><rect width="24" height="24" rx="6" fill="#4D6BFE"/><path d="M6.4 13.4c1.3 2.5 4.2 3.8 7 3.1 2.7-.7 4.5-2.9 4.7-5.5-.9.5-1.9.7-2.8.5.4-.9.4-2-.1-2.9-.7 1.1-1.8 1.6-3.1 1.6-2.4 0-4.3 1.2-5.7 3.2z" fill="#fff"/><circle cx="13.6" cy="11.2" r=".85" fill="#4D6BFE"/></svg>`,
+
   searxng: `<svg height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><title>SearXNG</title><path d="M6.638 4.38a5.35 5.35 0 017.747 3.963 5.35 5.35 0 01-.56 3.284l-1.154-.61A4.044 4.044 0 007.237 5.54l-.6-1.158z" fill="#3050FF"></path><path clip-rule="evenodd" d="M9.13 0a9.13 9.13 0 017.992 13.546l6.803 6.515-3.4 3.551-6.853-6.562A9.13 9.13 0 119.13 0zm0 2.61a6.521 6.521 0 100 13.042 6.521 6.521 0 000-13.043z" fill="#3050FF" fill-rule="evenodd"></path></svg>`,
 };
 
@@ -71,6 +73,7 @@ const FALLBACK_COLORS: Record<string, { bg: string; letter: string; label: strin
   jina:      { bg: "#10B981", letter: "J", label: "Jina" },
   keenable:  { bg: "#4F46E5", letter: "K", label: "Keenable" },
   serper:    { bg: "#34A853", letter: "G", label: "Serper (Google)" },
+  deepseek:  { bg: "#4D6BFE", letter: "D", label: "DeepSeek" },
   searxng:   { bg: "#6B7280", letter: "S", label: "SearXNG" },
 };
 

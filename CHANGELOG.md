@@ -7,6 +7,24 @@ All notable changes to `dsh-web-tools` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-27
+
+### Added
+- **DeepSeek Official Built-in Search & Fetch Provider (`deepseek`)**:
+  - Added the built-in `deepseek` adapter (`POST https://api.deepseek.com/v1/tools/search` and `POST https://api.deepseek.com/v1/tools/fetch`) with `site:` / `-site:` operator handling, 128-character query clamping, multi-key pooling, cost tier `1`, and Markdown body extraction (`# title` + `content`).
+  - Registered `deepseek` across endpoints, routing policy, brand icon (`#4D6BFE`), dashboard metadata, zh/en i18n, and MCP server (`DEEPSEEK_SEARCH_API_KEY`, `DEEPSEEK_API_KEY`, `WEB_TOOLS_DEEPSEEK`, `WEB_TOOLS_DEEPSEEK_KEY`, added to default `fallbackOrder`), while keeping the `deepseek-search` custom preset for backwards compatibility.
+- **Global Domain Rules & 24h Health / Latency Dashboard**:
+  - Added `domain-rules.ts` supporting global `exclude` blacklist and `prefer` whitelist boost rules (`exclude` always wins over `prefer`, explicit `site:` overrides global blacklist, post-fetch filtering and stable promotion).
+  - Wired `domainRules` into Host config, registry, MCP (`WEB_TOOLS_EXCLUDE_DOMAINS`, `WEB_TOOLS_PREFER_DOMAINS`), and added loopback config-plane routes `diagnostics/stats` and `health/reset`.
+  - Added **Global Domain Rules** (`DomainRulesBlock`) and **24h Health & Latency Dashboard** (`HealthDashboardBlock` with summary tiles, provider health table, and cooldown/breaker reset action) under **Settings → Web Search → Diagnostics**.
+- **`web_read` Batch Reading & Smart Preprocessing**:
+  - Added multi-URL concurrent focused reading (up to 5 URLs via optional `urls` parameter) with automatic character budget allocation (default `8000` total, `600` per-page floor) across both the DSH `web_read` tool and MCP server.
+  - Added GitHub `blob` → `raw` URL rewriting and conservative documentation boilerplate cleaning that preserves fenced code blocks verbatim.
+
+### Fixed
+- **DeepSeek Search Limit Clamping**:
+  - Fixed `buildDeepSeekSearchBody` treating `limit = 0` as `5` instead of clamping to `1` (`Number.isFinite(limit)` check).
+
 ## [0.6.1] - 2026-12-24
 
 ### Added

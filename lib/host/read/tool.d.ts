@@ -10,6 +10,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { HarnessError } from "@deepseek-ai/dsh-llm";
 import { type ReadPageResult } from "./pipeline.ts";
+import { type BatchPageEntry } from "./batch.ts";
 import type { FetchPage, FetchedPage } from "../fetch-page.ts";
 import type { WebToolsContext } from "../context-types.ts";
 export { type FetchPage, type FetchedPage };
@@ -142,6 +143,7 @@ export declare const webReadOutputSchema: {
 };
 export interface WebReadArgs {
     url: string;
+    urls?: string[];
     focus?: string;
     maxChars?: number;
     section?: string;
@@ -152,6 +154,7 @@ export interface WebReadExecutionResult extends ReadPageResult {
     finalUrl?: string;
     fetchTruncated: boolean;
     backend?: string;
+    batchPages?: BatchPageEntry[];
 }
 /**
  * Register the `web_read` tool with DSH runtime.

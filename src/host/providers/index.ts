@@ -3,6 +3,7 @@
  * @module
  */
 import { BraveProvider, braveQuota } from "./brave.ts";
+import { DeepSeekProvider } from "./deepseek.ts";
 import { ExaProvider } from "./exa.ts";
 import { FirecrawlProvider } from "./firecrawl.ts";
 import { JinaProvider, jinaQuota } from "./jina.ts";
@@ -35,6 +36,7 @@ export const PROVIDERS: Record<string, ProviderWithQuota> = {
   jina: { ...JinaProvider, quota: (key, _base, signal) => jinaQuota(key, signal) },
   keenable: { ...KeenableProvider, quota: (key, _base, signal) => keenableQuota(key, _base, signal) },
   serper: SerperProvider,
+  deepseek: DeepSeekProvider,
   searxng: SearxngProvider,
 };
 
@@ -49,6 +51,7 @@ export const PROVIDER_LIST: ProviderWithQuota[] = [
   JinaProvider,
   KeenableProvider,
   SerperProvider,
+  DeepSeekProvider,
   SearxngProvider,
 ];
 

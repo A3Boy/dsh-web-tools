@@ -94,6 +94,12 @@ export const PROVIDER_ENDPOINTS: Record<string, { search: ProviderEndpoint; extr
   serper: {
     search: { defaultBaseUrl: "https://google.serper.dev", path: "/search", url: "https://google.serper.dev/search", host: "google.serper.dev", overridable: true },
   },
+  deepseek: {
+    search: { defaultBaseUrl: "https://api.deepseek.com/v1", path: "/tools/search", url: "https://api.deepseek.com/v1/tools/search", host: "api.deepseek.com", overridable: true },
+    extra: {
+      fetch: { defaultBaseUrl: "https://api.deepseek.com/v1", path: "/tools/fetch", url: "https://api.deepseek.com/v1/tools/fetch", host: "api.deepseek.com", overridable: false },
+    },
+  },
   searxng: {
     search: { defaultBaseUrl: "http://127.0.0.1:8080", path: "/search", url: "http://127.0.0.1:8080/search", host: "127.0.0.1", overridable: true },
   },

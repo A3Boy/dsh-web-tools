@@ -1,7 +1,7 @@
 {
   "name": "dsh-web-tools",
-  "version": "0.6.1",
-  "description": "Multi-provider Web Search & Fetch for DeepSeek Harness — 10 deeply adapted providers, SearchHints, resilient fallback, and native X / Xiaohongshu retrieval",
+  "version": "0.7.0",
+  "description": "Multi-provider Web Search & Fetch for DeepSeek Harness — 11 deeply adapted providers, SearchHints, resilient fallback, and native X / Xiaohongshu retrieval",
   "icon": "assets/logo-icon.png",
   "author": "A3Boy",
   "license": "MIT",

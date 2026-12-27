@@ -12,10 +12,11 @@ import type { WebToolsContext } from "./context-types.ts";
 import type { QuotaSnapshot } from "./quota.ts";
 import type { KeenableUsageBucket } from "./providers/keenable-usage.ts";
 import type { StoredProviderOptions } from "../shared/provider-options.ts";
-import type { SearchRoutingPolicy, RetrievalStrategy } from "../shared/api-types.ts";
+import type { SearchRoutingPolicy, RetrievalStrategy, DomainRules } from "../shared/api-types.ts";
 import type { CustomProviderConfig } from "../shared/custom-provider-types.ts";
 import type { OutboundAuthorization } from "./provider-transport.ts";
 import { loadCustomProviders } from "./custom-provider-schema.ts";
+import { sanitizeDomainRules } from "./domain-rules.ts";
 
 /** Persistent search routing policy id (shared with the client card). */
 export type ToolSearchRoutingPolicy = SearchRoutingPolicy;
@@ -83,6 +84,7 @@ export const DEFAULT_SETTINGS = {
     { host: "127.0.0.1", port: 8080, allowPrivate: true, allowHttp: true, note: "SearXNG default instance" },
     { host: "localhost", port: 8080, allowPrivate: true, allowHttp: true, note: "SearXNG default instance" },
   ] as OutboundAuthorization[],
+  domainRules: { exclude: [] as string[], prefer: [] as string[] } as DomainRules,
 };
 
 /** Resolved settings shape (explicit interface — portable in emitted d.ts). */
@@ -113,6 +115,8 @@ export interface WebToolsSettings {
   customProviders: CustomProviderConfig[];
   /** Operator-granted outbound destinations for internal gateways / private IPs. */
   outboundAuthorizations?: OutboundAuthorization[];
+  /** Global domain blacklist / prefer rules merged into search hints and results. */
+  domainRules?: DomainRules;
 }
 
 /** The schema object for settings registration (official z<T> annotation). */
@@ -147,6 +151,10 @@ export const Config: z<WebToolsSettings> = z.object({
   // hand-edited profile cannot make the plugin fail to register.
   customProviders: z.array(z.any()),
   outboundAuthorizations: z.array(z.any()),
+  domainRules: z.object({
+    exclude: z.array(z.string()),
+    prefer: z.array(z.string()),
+  }).default({ exclude: [], prefer: [] }),
 });
 // Mark volatile for DSH 0.1.7+ SettingsForms and config editor
 (Config as any).meta = { ...(Config as any).meta, volatile: true };
@@ -223,6 +231,7 @@ export function installConfig(ctx: WebToolsContext, initialConfig?: unknown): Co
     providerBaseUrls: sanitizeBaseUrlOverrides(unwrapped.providerBaseUrls),
     customProviders: loadCustomProviders(unwrapped.customProviders),
     outboundAuthorizations: Array.isArray(unwrapped.outboundAuthorizations) ? unwrapped.outboundAuthorizations : [],
+    domainRules: sanitizeDomainRules(unwrapped.domainRules),
   };
 
   let current = () => configured;
@@ -279,6 +288,9 @@ export function installConfig(ctx: WebToolsContext, initialConfig?: unknown): Co
       }
       if (patch.outboundAuthorizations !== undefined) {
         normalized.outboundAuthorizations = Array.isArray(patch.outboundAuthorizations) ? patch.outboundAuthorizations : [];
+      }
+      if (patch.domainRules !== undefined) {
+        normalized.domainRules = sanitizeDomainRules(patch.domainRules);
       }
 
       if (scope) {

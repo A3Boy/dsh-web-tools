@@ -2,6 +2,7 @@ import { type SearchRoutingPolicy } from "./routing-policy.ts";
 import { type RetrievalStrategy } from "../shared/api-types.ts";
 import { PoolEntry } from "./pool.ts";
 import type { StoredProviderOptions } from "../shared/provider-options.ts";
+import { type DomainRules } from "./domain-rules.ts";
 import type { ProviderHealthStore } from "./provider-health.ts";
 import { fetchGenericWebPage } from "./generic-fetch.ts";
 import type { ProviderSnapshot } from "./custom-provider-registry.ts";
@@ -95,6 +96,8 @@ export interface WebToolsRuntimeConfig {
     providerBaseUrls: Record<string, string>;
     enabledProviders: Record<string, boolean>;
     providerOptions?: StoredProviderOptions;
+    /** Global domain blacklist / prefer rules merged into search hints and results. */
+    domainRules?: DomainRules;
 }
 /** Live per-provider key pools, keyed by provider name. */
 export type Pools = Record<string, PoolEntry[]>;
